@@ -178,7 +178,11 @@ fun ResizableDraggableButton(
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         var isPressed by remember { mutableStateOf(false) }
         var showControlsPopup by remember { mutableStateOf(false) }
-        val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+        // ui_hidden_state is NO LONGER READ here (Dec 2026). It inverted once a controller was
+        // attached, which is the stuck-controls landmine resetLegacyTouchOverlayOnce documents, and
+        // nothing reachable can write it any more. TouchControls.allowed is now the one show/hide
+        // gate; false here keeps the original in-game rules below exactly as Alpha3 wrote them.
+        val isUIHidden = false
         val isDragging = remember { mutableStateOf(false) }
         val isLocked = remember { mutableStateOf(state.isLocked) }
         val blockMouse = remember { mutableStateOf(state.blockMouse) }
@@ -238,7 +242,6 @@ fun ResizableDraggableButton(
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = true)
         val animations = getAnimations().toMutableMap().apply { put("None", EnterTransition.None to ExitTransition.None) }
         val (currentEnterAnimation, currentExitAnimation) = animations[selectedAnimation] ?: (animations["None"] ?: error("Default animation not found"))
-        val controllerConnected = isControllerConnected(context)
         val scope = rememberCoroutineScope()
 
         val animatedOffsetX = remember { Animatable(offsetX.floatValue) }
@@ -408,11 +411,10 @@ fun ResizableDraggableButton(
             isCursorVisible == 0 && autoMouseMode != "None" && state.group == UIStateManager.buttonsGroup -> !isUIHidden
             else -> false
         }
-        val visibilityFinal = if (controllerConnected) {
-            isUIHidden
-        } else {
-            isVisible
-        }
+        // Shown only when TouchControls allows it (Single Screen profile; no gamepad, or forced on).
+        // While the cursor is up (any menu / dialogue) only Escape (111) stays, as the way out;
+        // the rest covered dialogue text and buttons, and touch reaches menus directly (Dec 2026).
+        val visibilityFinal = TouchControls.allowed && isVisible && (isCursorVisible == 0 || keyCode == 111)
 
         AnimatedVisibility(
             visible = visibilityFinal,
@@ -1366,3 +1368,4 @@ fun keyCodeToChar(keyCode: Int): String {
         }
     }
 }
+

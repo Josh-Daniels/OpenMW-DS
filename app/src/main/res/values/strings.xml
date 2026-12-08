@@ -185,6 +185,11 @@
     <string name="ini_hint_water_reflection">Recommended: 1. Measured on this device in Bal Foyen, 35 fps at 2 and 49 at 1, a 40 percent gain, while still reflecting terrain and sky. 0 is faster again but reflects only the sky, which looks wrong. Interiors are not affected.</string>
     <string name="launcher_device_retroid">Retroid Dual Screen (Experimental)</string>
     <string name="launcher_device_single">Single Screen Device</string>
+    <string name="launcher_touch_controls">Touch controls</string>
+    <string name="launcher_touch_controls_tip">On-screen thumbsticks and buttons for playing without a controller. Automatic shows them only while no controller is connected, and hides them as soon as one is. Takes effect the next time you start the game.</string>
+    <string name="launcher_touch_controls_auto">Automatic</string>
+    <string name="launcher_touch_controls_on">Always on</string>
+    <string name="launcher_touch_controls_off">Off</string>
     <string name="launcher_device_custom">Custom (Experimental)</string>
     <string name="launcher_device_unsupported">No second screen was detected, so this option has no effect here.</string>
     <string name="launcher_game_font_tip">Show this launcher in the game\'s font, matching the companion screens. Turn off for the standard system font.</string>

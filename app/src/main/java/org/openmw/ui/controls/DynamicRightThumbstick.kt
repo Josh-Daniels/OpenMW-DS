@@ -152,7 +152,11 @@ fun ResizableDraggableRightThumbstick(
         val buttonTint = remember { mutableStateOf(state.buttonTint) }
         val offsetX = remember { mutableFloatStateOf(state.offsetX) }
         val offsetY = remember { mutableFloatStateOf(state.offsetY) }
-        val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+        // ui_hidden_state is NO LONGER READ here (Dec 2026). It inverted once a controller was
+        // attached, which is the stuck-controls landmine resetLegacyTouchOverlayOnce documents, and
+        // nothing reachable can write it any more. TouchControls.allowed is now the one show/hide
+        // gate; false here keeps the original in-game rules below exactly as Alpha3 wrote them.
+        val isUIHidden = false
         var offset by remember { mutableStateOf(IntOffset.Zero) }
         val buttonUri = remember { mutableStateOf(state.uri) }
         val density = LocalDensity.current
@@ -171,7 +175,6 @@ fun ResizableDraggableRightThumbstick(
             with(LocalDensity.current) { Offset(buttonSize.toPx() / 2, buttonSize.toPx() / 2) }
         var touchOffset by remember { mutableStateOf(initialOffset) }
         var showControlsPopup by remember { mutableStateOf(false) }
-        val controllerConnected = isControllerConnected(context)
         val painter: Painter? = state.uri?.let { uri ->
             if (uri.toString().endsWith(".gif", ignoreCase = true)) {
                 // Use Coil's GIF decoder for animated GIFs
@@ -247,11 +250,11 @@ fun ResizableDraggableRightThumbstick(
         } else {
             !isUIHidden
         }
-        val visibilityFinal = if (controllerConnected) {
-            isUIHidden
-        } else {
-            visibilityState
-        }
+        // Shown only when TouchControls allows it (Single Screen profile; no gamepad, or forced on),
+        // and NEVER while the cursor is up (any menu / dialogue). Alpha3 kept it in menus as a
+        // mouse in Hybrid mode, but on the Single Screen profile the touchscreen already drives the
+        // cursor directly, so it only fought that and covered the topic list and Goodbye (Dec 2026).
+        val visibilityFinal = TouchControls.allowed && isCursorVisible == 0 && visibilityState
 
         AnimatedVisibility(
             visible = visibilityFinal,

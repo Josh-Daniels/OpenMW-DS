@@ -344,6 +344,28 @@ object UIStateManager {
         }
     }
 
+    /**
+     * The bundled default layout (`app/ui/button_configs.json`, copied to `<game>/ui/` on first
+     * launch) and any layout migrated from Alpha3 store button icons as absolute
+     * `file:///storage/emulated/0/Alpha3/...` URIs: upstream Alpha3's folder, which OpenMW-DS never
+     * writes. Without Alpha3 installed those files do not exist, and because a non-null painter
+     * makes the button background TRANSPARENT, the buttons were INVISIBLE but still tappable
+     * (found Dec 2026 while restoring touch controls for the Single Screen profile).
+     *
+     * Rewritten to the same relative path under our own root, where `onFirstLaunch` copied the very
+     * same icons. Only when our copy exists, so a custom icon the player pointed at that the copy
+     * does not have is left alone. Load-time only: the saved file is untouched until the layout is
+     * next saved, at which point the corrected URI is what gets written.
+     */
+    private fun remapLegacyIconUri(uri: android.net.Uri?): android.net.Uri? {
+        if (uri == null) return null
+        val text = uri.toString()
+        val legacyPrefix = "file:///storage/emulated/0/Alpha3/"
+        if (!text.startsWith(legacyPrefix)) return uri
+        val ours = "${Constants.USER_FILE_STORAGE}/${text.removePrefix(legacyPrefix)}"
+        return if (java.io.File(ours).exists()) android.net.Uri.parse("file://$ours") else uri
+    }
+
     fun loadButtonState(containerWidth: Float, containerHeight: Float) {
         val width = if (containerWidth > 1f) containerWidth else containerGlobalWidth.floatValue
         val height = if (containerHeight > 1f) containerHeight else containerGlobalHeight.floatValue
@@ -384,7 +406,7 @@ object UIStateManager {
                 keyCode = config.keyCode,
                 color = config.color,
                 alpha = config.alpha,
-                uri = config.uri,
+                uri = remapLegacyIconUri(config.uri),
                 group = config.group ?: 1,
                 vibrate = config.vibrate ?: false,
                 isMouseButton = config.isMouseButton ?: false,

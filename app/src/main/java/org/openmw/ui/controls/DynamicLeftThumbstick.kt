@@ -177,10 +177,13 @@ fun ResizableDraggableThumbstick(
         var isShiftPressed by remember { mutableStateOf(false) }
 
         var showControlsPopup by remember { mutableStateOf(false) }
-        val isUIHidden by GameFilesPreferences.loadUIState(context).collectAsState(initial = false)
+        // ui_hidden_state is NO LONGER READ here (Dec 2026). It inverted once a controller was
+        // attached, which is the stuck-controls landmine resetLegacyTouchOverlayOnce documents, and
+        // nothing reachable can write it any more. TouchControls.allowed is now the one show/hide
+        // gate; false here keeps the original in-game rules below exactly as Alpha3 wrote them.
+        val isUIHidden = false
         val isVirtualLeft by GameFilesPreferences.getVirtualLeftThumbstick(context).collectAsState(initial = true)
         val buttonGroupSwitch by GameFilesPreferences.getButtonGroupSwitch(context).collectAsState(initial = false)
-        val controllerConnected = isControllerConnected(context)
         val painter: Painter? = state.uri?.let { uri ->
             if (uri.toString().endsWith(".gif", ignoreCase = true)) {
                 // Use Coil's GIF decoder for animated GIFs
@@ -260,11 +263,9 @@ fun ResizableDraggableThumbstick(
             else -> !isUIHidden
         }
 
-        val visibilityFinal = if (controllerConnected || UIKeyboard.showVKB || showWebView) {
-            isUIHidden
-        } else {
-            visibility
-        }
+        // Shown only when TouchControls allows it (Single Screen profile; no gamepad, or forced on),
+        // and still hidden while the virtual keyboard or the web view is up, as before.
+        val visibilityFinal = TouchControls.allowed && !UIKeyboard.showVKB && !showWebView && visibility
 
         AnimatedVisibility(
             visible = visibilityFinal,

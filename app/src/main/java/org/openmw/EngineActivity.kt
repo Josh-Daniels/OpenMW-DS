@@ -106,6 +106,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.HapticEffect
+import org.openmw.ui.controls.TouchControls
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -429,6 +430,7 @@ class EngineActivity : SDLActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        TouchControls.stop()
 
         hidePauseOverlay()
         hideConversationTopOverlay()
@@ -538,6 +540,10 @@ class EngineActivity : SDLActivity() {
         // profiles `UIKeyboard.showVKB` is never set (the DS keyboard uses its own CMPTEXT path),
         // so this simply never fires there.
         sendKeyEvent = { keyCode -> handleKeyEvent(keyCode) }
+
+        // Legacy Alpha3 touch controls: Single Screen Device only, shown while no gamepad is
+        // connected (live), or as the launcher's override says. See TouchControls.
+        TouchControls.start(this, lifecycleScope)
 
         // OpenMW-DS Second screen
         startCompanionScreen()
@@ -1123,6 +1129,8 @@ class EngineActivity : SDLActivity() {
         @JvmStatic external fun setCompanionHudCrosshair(on: Boolean)
         @JvmStatic external fun setCompanionHudEnemy(on: Boolean)
         @JvmStatic external fun setCompanionHudControllerTooltips(on: Boolean)
+        /** Single Screen: touch controls showing, so drop the console/post-processing "Press Start" hints. See TouchControls. */
+        @JvmStatic external fun setCompanionTouchControls(on: Boolean)
 
         /**
          * Per-element DS-mode suppression (companion "Game UI" options). true = the element is in

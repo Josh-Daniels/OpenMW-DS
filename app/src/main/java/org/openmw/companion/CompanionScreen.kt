@@ -1199,6 +1199,8 @@ private fun CompanionScreenContent() {
     // (not LaunchedEffect) so favourite pills show persisted content on the very
     // first frame, with no post-composition flash of empty slots.
     remember(context) { FavouritesRepository.init(context) }
+    // Spells-tab pins (separate from the HUD favourites above), same first-frame treatment.
+    remember(context) { PinnedSpellsRepository.init(context); true }
     // Same first-frame treatment for the per-character quest prefs (hidden set + followed quest),
     // so the HUD's followed-quest label and the quest list's stars are right on the first frame.
     remember(context) { QuestPrefsRepository.init(context); true }
@@ -1234,6 +1236,7 @@ private fun CompanionScreenContent() {
         val name = state.character.name
         if (name.isNotBlank()) {
             FavouritesRepository.setCharacter(context, name)
+            PinnedSpellsRepository.setCharacter(context, name)
             FavouritesRepository.reconcile(
                 context,
                 // id → category, not a bare id set: reconcile needs the category both to spare
@@ -17426,12 +17429,71 @@ private fun MagicPanel(state: GameState) {
             val enchantByRecordId = remember(state.inventory) {
                 state.inventory.associate { it.id to it.enchant }
             }
+            // Pinned entries, drawn from the SAME four lists so a pinned row is exactly the row its
+            // own section shows (e.g. a scroll still never highlights as selected). A pinned id with
+            // no current row (scroll used up, item sold) is simply absent; see PinnedSpellsRepository.
+            val pinnedIds by PinnedSpellsRepository.state.collectAsState()
+            val pinnedEntries = remember(powers, spells, scrolls, enchantedItems, pinnedIds) {
+                (powers + spells + scrolls + enchantedItems)
+                    .filter { it.id in pinnedIds }
+                    .sortedWith(bySelectionThenName)
+            }
+
+            // ONE row renderer for every section, so the pinned copy of a row cannot drift from the
+            // original. Each branch is the argument set its section passed before Dec 2026.
+            val rowFor: @Composable (SpellEntry) -> Unit = { spell ->
+                when {
+                    spell.isItem -> SpellRow(
+                        spellId = spell.id,
+                        title = spell.displayName(),
+                        selected = spell.id == sel,
+                        charge = spell.charge,
+                        maxCharge = spell.maxCharge,
+                        effect = spell.effect,
+                        effectCount = spell.effectCount,
+                        deletable = spell.deletable,
+                        onInfo = {
+                            ItemInfoPopupState.open(spell.id, spell.name, enchantByRecordId[spell.id])
+                        },
+                        iconBitmap = rememberItemIcon(spell.icon)
+                    ) { CompanionActions.selectSpell(spell.id) }
+                    spell.type == "scroll" -> SpellRow(
+                        spellId = spell.id,
+                        title = spell.displayName(),
+                        selected = false,
+                        effect = spell.effect,
+                        effectCount = spell.effectCount,
+                        deletable = spell.deletable,
+                        onInfo = {
+                            ItemInfoPopupState.open(spell.id, spell.name, enchantByRecordId[spell.id])
+                        },
+                        iconBitmap = rememberItemIcon(spell.icon)
+                    ) { CompanionActions.selectSpell(spell.id) }
+                    else -> SpellRow(
+                        spellId = spell.id,
+                        title = spell.displayName(),
+                        selected = spell.id == sel,
+                        effect = spell.effect,
+                        effectCount = spell.effectCount,
+                        deletable = spell.deletable,
+                        school = spell.school,
+                        cost = spell.cost,
+                        // Learned SPELLS only. The map is keyed by spell id and holds learned spells
+                        // only, so a power would look up null anyway, but not passing it there keeps
+                        // that intent explicit rather than incidental.
+                        chance = if (spell.type == "spell") spellChances[spell.id] else null,
+                        onInfo = { ItemInfoPopupState.open(spell.id, spell.name, null, kind = InfoKind.SPELL) },
+                        iconBitmap = rememberItemIcon(spell.icon)
+                    ) { CompanionActions.selectSpell(spell.id) }
+                }
+            }
 
             // Category filter tabs — only present (non-empty) categories get a tab.
             // ALL is always shown. Mirrors InventoryPanel's CategorySubTabs pattern.
             var selectedMagicTab by remember { mutableStateOf("ALL") }
-            val presentMagicTabs = remember(powers, spells, scrolls, enchantedItems) {
+            val presentMagicTabs = remember(pinnedEntries, powers, spells, scrolls, enchantedItems) {
                 buildList {
+                    if (pinnedEntries.isNotEmpty()) add("PINNED")
                     if (powers.isNotEmpty()) add("POWERS")
                     if (spells.isNotEmpty()) add("SPELLS")
                     if (scrolls.isNotEmpty()) add("SCROLLS")
@@ -17445,6 +17507,7 @@ private fun MagicPanel(state: GameState) {
                 }
             }
 
+            val showPinned = selectedMagicTab == "ALL" || selectedMagicTab == "PINNED"
             val showPowers = selectedMagicTab == "ALL" || selectedMagicTab == "POWERS"
             val showSpells = selectedMagicTab == "ALL" || selectedMagicTab == "SPELLS"
             val showScrolls = selectedMagicTab == "ALL" || selectedMagicTab == "SCROLLS"
@@ -17479,26 +17542,21 @@ private fun MagicPanel(state: GameState) {
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(BronzeDark))
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 4.dp)) {
+                    // PINNED first (GitHub issue, Dec 2026). Pinned rows ALSO stay in their own
+                    // section below: the pin is a shortcut, so a category tab still lists everything.
+                    if (showPinned && pinnedEntries.isNotEmpty()) {
+                        if (showHeaders) {
+                            item { SpellSectionHeader("Pinned") }
+                        }
+                        items(pinnedEntries) { spell -> rowFor(spell) }
+                    }
                     if (showPowers && powers.isNotEmpty()) {
                         if (showHeaders) {
                             item {
                                 SpellSectionHeader("Powers")
                             }
                         }
-                        items(powers) { spell ->
-                            SpellRow(
-                                spellId = spell.id,
-                                title = spell.displayName(),
-                                selected = spell.id == sel,
-                                effect = spell.effect,
-                                effectCount = spell.effectCount,
-                                deletable = spell.deletable,
-                                school = spell.school,
-                                cost = spell.cost,
-                                onInfo = { ItemInfoPopupState.open(spell.id, spell.name, null, kind = InfoKind.SPELL) },
-                                iconBitmap = rememberItemIcon(spell.icon)
-                            ) { CompanionActions.selectSpell(spell.id) }
-                        }
+                        items(powers) { spell -> rowFor(spell) }
                     }
                     if (showSpells && spells.isNotEmpty()) {
                         if (showHeaders) {
@@ -17506,25 +17564,7 @@ private fun MagicPanel(state: GameState) {
                                 SpellSectionHeader("Spells")
                             }
                         }
-                        items(spells) { spell ->
-                            SpellRow(
-                                spellId = spell.id,
-                                title = spell.displayName(),
-                                selected = spell.id == sel,
-                                effect = spell.effect,
-                                effectCount = spell.effectCount,
-                                deletable = spell.deletable,
-                                school = spell.school,
-                                cost = spell.cost,
-                                // Only this section passes a chance. The map is keyed by spell id
-                                // and contains learned spells only, so the powers/scrolls/enchanted
-                                // sections would look up null anyway — but not passing it there
-                                // keeps that intent explicit rather than incidental.
-                                chance = spellChances[spell.id],
-                                onInfo = { ItemInfoPopupState.open(spell.id, spell.name, null, kind = InfoKind.SPELL) },
-                                iconBitmap = rememberItemIcon(spell.icon)
-                            ) { CompanionActions.selectSpell(spell.id) }
-                        }
+                        items(spells) { spell -> rowFor(spell) }
                     }
                     if (showScrolls && scrolls.isNotEmpty()) {
                         if (showHeaders) {
@@ -17532,20 +17572,7 @@ private fun MagicPanel(state: GameState) {
                                 SpellSectionHeader("Scrolls")
                             }
                         }
-                        items(scrolls) { spell ->
-                            SpellRow(
-                                spellId = spell.id,
-                                title = spell.displayName(),
-                                selected = false,
-                                effect = spell.effect,
-                                effectCount = spell.effectCount,
-                                deletable = spell.deletable,
-                                onInfo = {
-                                    ItemInfoPopupState.open(spell.id, spell.name, enchantByRecordId[spell.id])
-                                },
-                                iconBitmap = rememberItemIcon(spell.icon)
-                            ) { CompanionActions.selectSpell(spell.id) }
-                        }
+                        items(scrolls) { spell -> rowFor(spell) }
                     }
                     if (showItems && enchantedItems.isNotEmpty()) {
                         if (showHeaders) {
@@ -17553,22 +17580,7 @@ private fun MagicPanel(state: GameState) {
                                 SpellSectionHeader("Enchanted Items")
                             }
                         }
-                        items(enchantedItems) { spell ->
-                            SpellRow(
-                                spellId = spell.id,
-                                title = spell.displayName(),
-                                selected = spell.id == sel,
-                                charge = spell.charge,
-                                maxCharge = spell.maxCharge,
-                                effect = spell.effect,
-                                effectCount = spell.effectCount,
-                                deletable = spell.deletable,
-                                onInfo = {
-                                    ItemInfoPopupState.open(spell.id, spell.name, enchantByRecordId[spell.id])
-                                },
-                                iconBitmap = rememberItemIcon(spell.icon)
-                            ) { CompanionActions.selectSpell(spell.id) }
-                        }
+                        items(enchantedItems) { spell -> rowFor(spell) }
                     }
                     item { Spacer(Modifier.height(4.dp)) }
                 }
@@ -17616,6 +17628,8 @@ private fun SpellRow(
     }
     val favs by FavouritesRepository.state.collectAsState()
     val isFav = favs.contains(spellId)
+    val pinnedIds by PinnedSpellsRepository.state.collectAsState()
+    val isPinned = spellId in pinnedIds
     // Compact spell-list sizing is the only version now (smaller icon + shorter rows so more spells
     // fit). The former "Standard" values are kept in comments in case the toggle is ever restored.
     val iconSize = 30.dp        // Standard: 40.dp
@@ -17780,6 +17794,16 @@ private fun SpellRow(
                 itemId = spellId,
                 makeSlot = { FavSlot(spellId, title, "", FavKind.MAGIC) },
                 onDone = { menuOpen = false; DropdownState.closeAll() }
+            )
+            // Spells-tab pin (PinnedSpellsRepository), independent of the HUD favourite above.
+            DropdownMenuItem(
+                text = { Text(if (isPinned) "Unpin" else "Pin to top", fontFamily = MwBody, fontSize = 13.sp) },
+                onClick = {
+                    menuOpen = false
+                    DropdownState.closeAll()
+                    PinnedSpellsRepository.toggle(context, spellId)
+                },
+                colors = MenuDefaults.itemColors(textColor = Bone)
             )
             // Delete, LAST: it is destructive, and last is furthest from where the menu opens under
             // a thumb. HIDDEN for spells vanilla refuses to delete (Powers, and anything granted by

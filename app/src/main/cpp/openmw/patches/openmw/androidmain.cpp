@@ -98,6 +98,11 @@ static std::atomic<bool> g_companionHudSneak{ true };
 static std::atomic<bool> g_companionHudCrosshair{ true };
 static std::atomic<bool> g_companionHudEnemy{ true }; // target/enemy health bar
 static std::atomic<bool> g_companionHudControllerTooltips{ true }; // controller button-hint bar
+// Single Screen profile: true while the Kotlin TouchControls overlay is showing (Dec 2026). Read by
+// windowmanagerimp.cpp's updateControllerButtonsOverlay to drop the console / post-processing
+// "Press Start" hints, which name a controller button the player is not using. Default false, so
+// every other profile, and an engine that is never told, keeps those hints exactly as before.
+static std::atomic<bool> g_companionTouchControls{ false };
 
 // Per-element DS-mode suppression flags (companion "Game UI" options), pushed from Kotlin.
 // true = the element is in DS mode -> the companion draws it on the bottom screen and the
@@ -1251,6 +1256,7 @@ extern "C" bool companionHudSneak() { return g_companionHudSneak.load(); }
 extern "C" bool companionHudCrosshair() { return g_companionHudCrosshair.load(); }
 extern "C" bool companionHudEnemy() { return g_companionHudEnemy.load(); }
 extern "C" bool companionHudControllerTooltips() { return g_companionHudControllerTooltips.load(); }
+extern "C" bool companionTouchControlsActive() { return g_companionTouchControls.load(); }
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_openmw_EngineActivity_setMinimumInteriorBrightness(JNIEnv*, jclass, jfloat value)
@@ -1298,6 +1304,11 @@ extern "C" JNIEXPORT void JNICALL
 Java_org_openmw_EngineActivity_setCompanionHudControllerTooltips(JNIEnv*, jclass, jboolean on)
 {
     g_companionHudControllerTooltips.store(on == JNI_TRUE);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_org_openmw_EngineActivity_setCompanionTouchControls(JNIEnv*, jclass, jboolean on)
+{
+    g_companionTouchControls.store(on == JNI_TRUE);
 }
 // Per-element DS-mode suppression bridges. Each returns true when the element is in DS mode and
 // the native top-screen window should therefore be suppressed. Read by the engine suppression

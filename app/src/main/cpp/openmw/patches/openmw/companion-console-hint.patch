@@ -49,10 +49,31 @@
      }
  
      void WindowManager::toggleSettingsWindow()
-@@ -3207,6 +3233,67 @@
+@@ -3207,6 +3233,88 @@
++#ifdef __ANDROID__
++    // COMPANION: true while the Single Screen touch controls are showing (androidmain.cpp).
++    extern "C" bool companionTouchControlsActive();
++#endif
++
      void WindowManager::updateControllerButtonsOverlay()
      {
  #ifdef __ANDROID__
++        // COMPANION: Single Screen touch controls (Dec 2026). The console and post-processing hints
++        // below say "Press Start", but with the touch controls up no controller is in use, so the
++        // bar is hidden for those two instead. The exit is still on screen: the touch Menu button
++        // sends Escape (A_GameMenu) and stays up whenever the cursor is, and toggleMainMenu closes
++        // the console / post-processing menu first. The flag is only ever set on that profile, so
++        // the "unswitchable hint" rule below still holds everywhere else.
++        if (companionTouchControlsActive()
++            && ((mConsole && mConsole->isVisible()) || isPostProcessorHudVisible()))
++        {
++            if (mControllerButtonsOverlay)
++                mControllerButtonsOverlay->setVisible(false);
++            if (mInventoryTabsOverlay)
++                mInventoryTabsOverlay->setVisible(false);
++            return;
++        }
++
 +        // COMPANION: the console gets an unconditional hint of its own, ahead of every gate below.
 +        //
 +        // The console has no controller support at all -- no getControllerButtons, no

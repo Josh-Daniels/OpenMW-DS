@@ -1,5 +1,6 @@
 package org.openmw.ui.page.simplified
 
+import org.openmw.ui.controls.TouchControls
 import android.database.sqlite.SQLiteDatabase
 import android.system.Os
 import android.app.Activity
@@ -2619,6 +2620,25 @@ private fun SimplifiedSettingsScreen(onBack: () -> Unit) {
                 CustomScreensPanel()
             }
 
+            // Single Screen Device: the legacy Alpha3 touch controls (GitHub issue, Dec 2026).
+            // Shown ONLY while that profile is selected, since TouchControls never draws them on
+            // any other. Automatic = while no gamepad is connected (checked live in game).
+            if (displayProfile == DisplayRoles.PROFILE_SINGLE) {
+                val touchMode by remember(context) { GameFilesPreferences.loadTouchControlsMode(context) }
+                    .collectAsState(initial = TouchControls.MODE_AUTO)
+                SettingRow(
+                    title = stringResource(R.string.launcher_touch_controls),
+                    subtitle = stringResource(R.string.launcher_touch_controls_tip)
+                ) {
+                    TouchControlsDropdown(
+                        selected = touchMode,
+                        onSelected = { mode ->
+                            scope.launch { GameFilesPreferences.saveTouchControlsMode(context, mode) }
+                        }
+                    )
+                }
+            }
+
             // Render resolution, directly under Device because the two are one subject and share
             // one resolver: Device picks WHICH display holds the game role, this picks HOW MANY
             // PIXELS are drawn on it. Splitting them across two screens would hide that.
@@ -3687,6 +3707,39 @@ private fun ScreenPickerRow(
                         }
                     )
                 }
+            }
+        }
+    }
+}
+
+/** Single Screen touch-controls mode picker; same shape as [DeviceProfileDropdown]. */
+@Composable
+private fun TouchControlsDropdown(selected: String, onSelected: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf(
+        TouchControls.MODE_AUTO to stringResource(R.string.launcher_touch_controls_auto),
+        TouchControls.MODE_ON to stringResource(R.string.launcher_touch_controls_on),
+        TouchControls.MODE_OFF to stringResource(R.string.launcher_touch_controls_off),
+    )
+    val label = options.firstOrNull { it.first == selected }?.second ?: options.first().second
+
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(label)
+            Icon(
+                imageVector = Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (id, text) ->
+                DropdownMenuItem(
+                    text = { Text(text) },
+                    onClick = {
+                        expanded = false
+                        if (id != selected) onSelected(id)
+                    }
+                )
             }
         }
     }

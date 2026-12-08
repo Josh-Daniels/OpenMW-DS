@@ -31,8 +31,8 @@
 +        // the price/charge/chance formulas, the self-enchant success roll and the soul-gem
 +        // consumption that happens whatever the outcome.
 +        //
-+        // The item and the soul gem are addressed by SERIALIZED RefId, never by a list ordinal:
-+        // their pickers browse a container store whose order is not stable across mutations.
++        // The item is addressed by SERIALIZED RefId and the soul gem by "<gem RefId>|<soul RefId>",
++        // never by a list ordinal: the pickers browse a container store whose order is not stable.
 +        // EFFECTS are addressed by INDEX, which is safe -- mEffects is an ordered vector the player
 +        // mutates directly and GM_Enchanting pauses the sim.
 +        void companionSelectItem(std::string_view refId);
@@ -375,7 +375,7 @@
              if (!mEnchanting.getGem().isEmpty() && !mEnchanting.getGem().getCellRef().getCount())
              {
                  setSoulGem(MWWorld::Ptr());
-@@ -431,4 +574,450 @@
+@@ -431,4 +574,462 @@
  
          return true;
      }
@@ -389,6 +389,13 @@
 +    // price / charge / success-chance formulas, the self-enchant roll and the soul-gem consumption
 +    // that happens whatever the outcome. EffectEditorBase still owns the effect list, the 8-effect
 +    // cap and the add-then-remove-on-cancel semantics.
++
++    // A filled soul gem's identity for the DS picker: "<gem RefId>|<soul RefId>". The gem's RefId
++    // alone is NOT enough -- all gems of one size share it whatever soul they hold.
++    static std::string companionSoulKey(const MWWorld::Ptr& gem)
++    {
++        return gem.getCellRef().getRefId().serializeText() + "|" + gem.getCellRef().getSoul().serializeText();
++    }
 +
 +    // The range a NEW effect opens on.
 +    //
@@ -606,8 +613,13 @@
 +                if (!soul)
 +                    continue;
 +                std::ostringstream o;
++                // The id is "<gem RefId>|<soul RefId>", NOT the gem's RefId alone (GitHub issue, Dec 2026):
++                // every Grand Soul Gem shares one RefId, so matching on it alone loaded whichever gem
++                // came first -- a Golden Saint (400) pick could arrive as a 300 soul and lock out
++                // Constant Effect. companionSelectSoul matches the same composite. Gems that agree on
++                // both halves are interchangeable, so the first such match is the right one.
 +                o << "COMPANION_ENCHANTING_SOULOPT:{"
-+                  << "\"id\":\"" << companionJsonEscape(gem.getCellRef().getRefId().serializeText()) << "\""
++                  << "\"id\":\"" << companionJsonEscape(companionSoulKey(gem)) << "\""
 +                  << ",\"name\":\"" << companionJsonEscape(gem.getClass().getName(gem)) << "\""
 +                  << ",\"icon\":\"" << companionJsonEscape(companionIcon(gem.getClass().getInventoryIcon(gem))) << "\""
 +                  << ",\"soul\":\"" << companionJsonEscape(soul->mName) << "\""
@@ -672,7 +684,7 @@
 +        for (auto it = cstore.begin(MWWorld::ContainerStore::Type_Miscellaneous); it != cstore.end(); ++it)
 +        {
 +            MWWorld::Ptr gem = *it;
-+            if (gem.getCellRef().getRefId().serializeText() != refId)
++            if (companionSoulKey(gem) != refId) // "<gem>|<soul>", see the SOULOPT export
 +                continue;
 +            if (gem.getCellRef().getSoul().empty() || !store.get<ESM::Creature>().search(gem.getCellRef().getSoul()))
 +                return;

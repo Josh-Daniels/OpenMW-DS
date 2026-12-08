@@ -2030,6 +2030,37 @@ local function slotForItem(item, currentEquip)
     return nil
 end
 
+-- Beast races cannot wear footwear (GitHub issue, Dec 2026). types.Actor.setEquipment bypasses the
+-- engine's Class::canBeEquipped, so the DS inventory let an Argonian put on Common Shoes. Returns the
+-- GMST the engine would show, or nil when the item is allowed.
+--
+-- The engine decides from the item's BODY PARTS (PRT_LFoot/PRT_RFoot -> armour sNotifyMessage14,
+-- clothing sNotifyMessage15; PRT_Head -> sNotifyMessage13). The Lua Armor/Clothing records expose
+-- no parts (verified against mwlua/types/armor.cpp + clothing.cpp), so this goes by TYPE: Boots and
+-- Shoes are the only types that carry foot parts in practice. HELMETS cannot be decided here (open
+-- and closed helms share Armor.TYPE.Helmet; only the head part tells them apart), so equipItem
+-- hands a beast race's helmet to the ENGINE instead -- see beastHelmet below.
+-- RaceRecord.isBeast is the ESM::Race::Beast flag (mwlua/racebindings.cpp).
+local function playerIsBeast()
+    local isBeast = false
+    pcall(function()
+        local npcRec = types.NPC.record(self)
+        local r = npcRec and types.NPC.races.records[npcRec.race]
+        isBeast = r ~= nil and r.isBeast == true
+    end)
+    return isBeast
+end
+
+local function beastEquipRefusal(item)
+    if not playerIsBeast() then return nil end
+    if types.Armor.objectIsInstance(item) then
+        if types.Armor.record(item).type == types.Armor.TYPE.Boots then return "sNotifyMessage14" end
+    elseif types.Clothing.objectIsInstance(item) then
+        if types.Clothing.record(item).type == types.Clothing.TYPE.Shoes then return "sNotifyMessage15" end
+    end
+    return nil
+end
+
 local function equipItem(arg)
     -- arg is preferably a per-stack instance id (from stackId()); fall back to
     -- recordId so old clients still work.
@@ -2046,6 +2077,30 @@ local function equipItem(arg)
     end
     if not found then
         emit("COMPANION_DEBUG: equip - not found: " .. arg)
+        return
+    end
+    -- A BEAST RACE'S HELMET goes through the engine's own UseItem action (Dec 8 2026, decided after
+    -- device test: an Argonian could wear an Iron Helmet from the DS but not natively, while an open
+    -- Imperial Chain Coif is legal). ActionEquip runs Class::canBeEquipped, so a closed helm gets the
+    -- engine's sNotifyMessage13 refusal and an open one equips, with the native equip sound (hence no
+    -- playItemSound here). Narrow on purpose: UseItem cannot UNEQUIP and ignores slotForItem, which is
+    -- why every other equip stays on setEquipment (see "Equip vs use sounds" in CLAUDE_LUA.md). A
+    -- helmet has one slot and the DS only offers Equip on an unworn item, so neither limit bites.
+    -- The global event is deferred, so the exports right after this call can be a tick stale; the
+    -- slow tick catches up, as it does for CMP:use.
+    if types.Armor.objectIsInstance(found)
+        and types.Armor.record(found).type == types.Armor.TYPE.Helmet
+        and playerIsBeast() then
+        core.sendGlobalEvent('UseItem', { object = found, actor = self.object })
+        emit("COMPANION_DEBUG: equip - beast helmet handed to engine UseItem: " .. arg)
+        return
+    end
+    local refusal = beastEquipRefusal(found)
+    if refusal then
+        -- Shown the way the engine shows it (a transient message on the game screen), with the
+        -- engine's own GMST text, then nothing is equipped.
+        pcall(function() require('openmw.ui').showMessage(core.getGMST(refusal)) end)
+        emit("COMPANION_DEBUG: equip - refused for beast race (" .. refusal .. "): " .. arg)
         return
     end
     local equip = types.Actor.getEquipment(self)

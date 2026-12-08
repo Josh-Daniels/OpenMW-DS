@@ -127,6 +127,10 @@ object GameFilesPreferences {
     // storage and survives a reinstall, and a user who needed the non-default profile to see the
     // game at all must not silently lose it and be handed a swapped screen again.
     val DISPLAY_PROFILE_KEY = stringPreferencesKey("display_profile")
+    // Single Screen Device touch controls (GitHub issue, Dec 2026): "auto" (shown while no gamepad is
+    // connected), "on" or "off". Read ONLY under DisplayRoles.PROFILE_SINGLE; see TouchControls.
+    // Beside DISPLAY_PROFILE_KEY because it belongs to that profile and must survive a reinstall too.
+    val TOUCH_CONTROLS_MODE_KEY = stringPreferencesKey("touch_controls_mode")
     // The two screens chosen under the Custom display profile (DisplayRoles.PROFILE_CUSTOM), as
     // DisplayRoles screen DESCRIPTORS ("<id>|<name>|<w>x<h>"), not bare ids, so a choice can still
     // be found if the OS numbers a secondary display differently next boot. The companion one may
@@ -611,6 +615,20 @@ object GameFilesPreferences {
     fun loadDisplayProfile(context: Context): Flow<String> {
         return context.prefsData.map { preferences ->
             preferences[DISPLAY_PROFILE_KEY] ?: DisplayRoles.PROFILE_DEFAULT
+        }
+    }
+
+    /** Persist the Single Screen touch-controls mode (a `TouchControls.MODE_*` id). */
+    suspend fun saveTouchControlsMode(context: Context, mode: String) {
+        context.dataStore.edit { preferences ->
+            preferences[TOUCH_CONTROLS_MODE_KEY] = mode
+        }
+    }
+
+    /** The stored touch-controls mode, default `TouchControls.MODE_AUTO`. */
+    fun loadTouchControlsMode(context: Context): Flow<String> {
+        return context.prefsData.map { preferences ->
+            preferences[TOUCH_CONTROLS_MODE_KEY] ?: org.openmw.ui.controls.TouchControls.MODE_AUTO
         }
     }
 
