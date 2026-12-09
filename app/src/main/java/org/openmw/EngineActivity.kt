@@ -74,6 +74,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1411,8 +1412,13 @@ class EngineActivity : SDLActivity() {
         // Push the "Game cursor" option to native (companionCursorEnabled) so the
         // engine suppresses the top-screen SDL cursor when off. Fires once with the
         // persisted value, then on every toggle.
+        // Custom TOUCH layout (no touch on the game screen, e.g. a TV): the cursor is FORCED on,
+        // since the game's own Options window can only be driven by a pointer (its D-pad does
+        // nothing, even on a real controller), and touch-to-click is forced off below.
+        val touchLayoutFlow = snapshotFlow { TouchControls.companionTouchLayout }
         lifecycleScope.launch {
-            UiPreferences.gameCursorFlow().collect { enabled ->
+            combine(UiPreferences.gameCursorFlow(), touchLayoutFlow) { on, touch -> on || touch }
+                .distinctUntilChanged().collect { enabled ->
                 runCatching { setCompanionCursorEnabled(enabled) }
                     .onFailure { Log.e(TAG, "setCompanionCursorEnabled failed", it) }
             }
@@ -1422,7 +1428,8 @@ class EngineActivity : SDLActivity() {
         // turns finger taps into direct clicks in menus. Runtime toggle — gates the injection
         // path, no restart needed. Fires once with the persisted value, then on every toggle.
         lifecycleScope.launch {
-            UiPreferences.touchInputFlow().collect { enabled ->
+            combine(UiPreferences.touchInputFlow(), touchLayoutFlow) { on, touch -> on && !touch }
+                .distinctUntilChanged().collect { enabled ->
                 runCatching { setCompanionTouchClick(enabled) }
                     .onFailure { Log.e(TAG, "setCompanionTouchClick failed", it) }
             }

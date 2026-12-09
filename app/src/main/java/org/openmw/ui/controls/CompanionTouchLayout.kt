@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -181,9 +182,13 @@ private fun SidePanel(width: Dp, left: Boolean) {
     // 50% larger than the first cut (device feedback Dec 9 2026), but never wider than the panel:
     // a ring running off the screen edge or into the buttons reads as clipped.
     val stickRadius = min((width.value * 0.45f).coerceIn(60f, 108f), width.value / 2f - 6f).dp
+    val dpadCell = min((width.value * 0.27f).coerceIn(40f, 60f), (width.value - gap.value * 2) / 3f).dp
+    // Idle rings (device feedback Dec 9 2026): the Move ring centred over the D-pad's up arrow, the
+    // Look ring shifted the same distance the other way so the two stay mirrored.
+    val idleShift = gap + dpadCell * 1.5f - width / 2
     Box(Modifier.width(width).fillMaxHeight()) {
         if (left) {
-            MoveStick(stickRadius, Modifier.fillMaxSize())
+            MoveStick(stickRadius, idleShift, Modifier.fillMaxSize())
             Box(Modifier.align(Alignment.TopStart).padding(start = gap, top = gap)) {
                 KeyButton("Menu", KeyEvent.KEYCODE_ESCAPE, button, icon = 1)
             }
@@ -192,10 +197,10 @@ private fun SidePanel(width: Dp, left: Boolean) {
             // Bottom-left corner (device feedback Dec 9 2026).
             Box(Modifier.align(Alignment.BottomStart).padding(start = gap, bottom = gap * 2)) {
                 // Enlarged on device feedback Dec 9 2026; three cells still fit the panel width.
-                DPad(min((width.value * 0.27f).coerceIn(40f, 60f), (width.value - gap.value * 2) / 3f).dp)
+                DPad(dpadCell)
             }
         } else {
-            LookStick(stickRadius, Modifier.fillMaxSize())
+            LookStick(stickRadius, -idleShift, Modifier.fillMaxSize())
             // Outer column: Inventory / Magic / Weapon down the screen edge.
             Column(
                 Modifier.align(Alignment.TopEnd).padding(top = gap, end = gap),
@@ -212,7 +217,11 @@ private fun SidePanel(width: Dp, left: Boolean) {
                 KeyButton("Use", KeyEvent.KEYCODE_SPACE, button, icon = 6)
             }
             Box(Modifier.align(Alignment.TopEnd).padding(top = gap + (button + gap) * 2, end = innerEnd)) {
-                MouseButton("Attack", 1, attack, icon = 2)
+                // While the game's cursor is up (a native menu, where this is a left CLICK rather
+                // than an attack) it shows a pointer instead (device feedback Dec 9 2026).
+                // isCursorVisible is polled from SDL every frame by AutoMouseModeComposable.
+                val menuClick = UIStateManager.isCursorVisible != 0
+                MouseButton(if (menuClick) "Click" else "Attack", 1, attack, icon = 2, pointerIcon = menuClick)
             }
             Row(
                 Modifier.align(Alignment.BottomCenter).fillMaxWidth()
@@ -293,8 +302,15 @@ private fun rememberControlIcon(n: Int): androidx.compose.ui.graphics.ImageBitma
 
 /** A round button that holds its key down for as long as it is touched. */
 @Composable
-private fun PressButton(label: String, size: Dp, icon: Int?, onDown: () -> Unit, onUp: () -> Unit) {
-    val image = if (icon != null) rememberControlIcon(icon) else null
+private fun PressButton(
+    label: String,
+    size: Dp,
+    icon: Int?,
+    onDown: () -> Unit,
+    onUp: () -> Unit,
+    pointerIcon: Boolean = false,
+) {
+    val image = if (icon != null && !pointerIcon) rememberControlIcon(icon) else null
     var pressed by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier
@@ -321,7 +337,9 @@ private fun PressButton(label: String, size: Dp, icon: Int?, onDown: () -> Unit,
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (image != null) {
+        if (pointerIcon) {
+            PointerGlyph(size * 0.5f)
+        } else if (image != null) {
             androidx.compose.foundation.Image(
                 bitmap = image,
                 contentDescription = label,
@@ -350,11 +368,38 @@ private fun KeyButton(label: String, keyCode: Int, size: Dp, icon: Int? = null) 
  * inventory / menu toggle), 4 = middle.
  */
 @Composable
-private fun MouseButton(label: String, button: Int, size: Dp, icon: Int? = null) = PressButton(
+private fun MouseButton(
+    label: String,
+    button: Int,
+    size: Dp,
+    icon: Int? = null,
+    pointerIcon: Boolean = false,
+) = PressButton(
     label, size, icon,
     onDown = { SDLActivity.onNativeMouse(button, MotionEvent.ACTION_DOWN, 0f, 0f, true) },
     onUp = { SDLActivity.onNativeMouse(0, MotionEvent.ACTION_UP, 0f, 0f, true) },
+    pointerIcon = pointerIcon,
 )
+
+/** A white mouse-pointer arrow, for the Attack button while it is a menu click. */
+@Composable
+private fun PointerGlyph(size: Dp) {
+    Canvas(Modifier.size(size)) {
+        val w = this.size.width
+        val h = this.size.height
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.22f, h * 0.05f)
+            lineTo(w * 0.22f, h * 0.80f)
+            lineTo(w * 0.40f, h * 0.63f)
+            lineTo(w * 0.53f, h * 0.95f)
+            lineTo(w * 0.66f, h * 0.89f)
+            lineTo(w * 0.53f, h * 0.58f)
+            lineTo(w * 0.78f, h * 0.58f)
+            close()
+        }
+        drawPath(path, ControlText)
+    }
+}
 
 /**
  * A FLOATING thumbstick: the whole [modifier] area is the touch zone and the stick's centre is
@@ -369,6 +414,7 @@ private fun MouseButton(label: String, button: Int, size: Dp, icon: Int? = null)
 private fun FloatingStick(
     radius: Dp,
     label: String,
+    idleShift: Dp,
     modifier: Modifier,
     onMove: (fromOrigin: Offset, position: Offset, radiusPx: Float) -> Unit,
     onEnd: () -> Unit,
@@ -376,6 +422,7 @@ private fun FloatingStick(
     var origin by remember { mutableStateOf<Offset?>(null) }
     var knob by remember { mutableStateOf(Offset.Zero) }
     val radiusPx = with(LocalDensity.current) { radius.toPx() }
+    val idleShiftPx = with(LocalDensity.current) { idleShift.toPx() }
     Box(
         modifier = modifier.pointerInput(radiusPx) {
             awaitEachGesture {
@@ -407,7 +454,7 @@ private fun FloatingStick(
         Canvas(Modifier.fillMaxSize()) {
             val o = origin
             if (o == null) {
-                drawCircle(ControlBorder.copy(alpha = 0.25f), radiusPx, center = idleCentre(size),
+                drawCircle(ControlBorder.copy(alpha = 0.25f), radiusPx, center = idleCentre(size, idleShiftPx),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(3f))
             } else {
                 drawCircle(ControlFill, radiusPx, center = o)
@@ -421,7 +468,8 @@ private fun FloatingStick(
         if (origin == null) {
             // Same point as the idle ring: IDLE_CENTRE_Y of the way down the zone.
             Box(Modifier.fillMaxSize(), contentAlignment = BiasAlignment(0f, IDLE_CENTRE_Y * 2f - 1f)) {
-                Text(label, color = ControlText.copy(alpha = 0.45f), fontSize = 12.sp)
+                Text(label, color = ControlText.copy(alpha = 0.45f), fontSize = 12.sp,
+                    modifier = Modifier.offset(x = idleShift))
             }
         }
     }
@@ -436,7 +484,7 @@ private fun FloatingStick(
  *   held past 90% deflection; every key released on lift.
  */
 @Composable
-private fun MoveStick(radius: Dp, modifier: Modifier) {
+private fun MoveStick(radius: Dp, idleShift: Dp, modifier: Modifier) {
     val context = LocalContext.current
     val virtual by remember(context) { GameFilesPreferences.getVirtualLeftThumbstick(context) }
         .collectAsState(initial = true)
@@ -452,7 +500,7 @@ private fun MoveStick(radius: Dp, modifier: Modifier) {
         if (on) SDLActivity.onNativeKeyDown(keys[i]) else SDLActivity.onNativeKeyUp(keys[i])
     }
     FloatingStick(
-        radius, "Move", modifier,
+        radius, "Move", idleShift, modifier,
         onMove = { d, _, r ->
             val x = d.x.coerceIn(-r, r)
             val y = d.y.coerceIn(-r, r)
@@ -485,7 +533,7 @@ private fun MoveStick(radius: Dp, modifier: Modifier) {
  * - ON: an ANALOG stick on the virtual SDL controller (`updateStickTest(1, x, y)`), zeroed on lift.
  */
 @Composable
-private fun LookStick(radius: Dp, modifier: Modifier) {
+private fun LookStick(radius: Dp, idleShift: Dp, modifier: Modifier) {
     val context = LocalContext.current
     val virtual by remember(context) { GameFilesPreferences.getVirtualRightThumbstick(context) }
         .collectAsState(initial = false)
@@ -500,7 +548,7 @@ private fun LookStick(radius: Dp, modifier: Modifier) {
     }
     var last by remember { mutableStateOf<Offset?>(null) }
     FloatingStick(
-        radius, "Look", modifier,
+        radius, "Look", idleShift, modifier,
         onMove = { d, pos, r ->
             if (virtual) {
                 updateStickTest(1, (d.x / r).coerceIn(-1f, 1f), (d.y / r).coerceIn(-1f, 1f))
@@ -523,7 +571,7 @@ private fun LookStick(radius: Dp, modifier: Modifier) {
 }
 
 /** Where the idle ring sits, as a fraction of the zone's height: below the button cluster. */
-private const val IDLE_CENTRE_Y = 0.62f
+private const val IDLE_CENTRE_Y = 0.55f // raised from 0.62 to clear the D-pad (Dec 9 2026)
 
-private fun idleCentre(size: androidx.compose.ui.geometry.Size) =
-    Offset(size.width / 2f, size.height * IDLE_CENTRE_Y)
+private fun idleCentre(size: androidx.compose.ui.geometry.Size, shiftX: Float) =
+    Offset(size.width / 2f + shiftX, size.height * IDLE_CENTRE_Y)

@@ -21379,11 +21379,19 @@ private fun OptionsSubPage(
                     // is most likely to be after — and it is now the sole way in, since the pinned
                     // top-level button was removed.
                     item { ControlsReferenceRow(onOpen = onOpenControls) }
-                    item { TouchInputRow() }
-                    item { GameCursorRow() }
-                    item { TopKeyboardButtonRow() }
-                    item { TopQuickSlotsButtonRow() }
-                    item { InputPairNote() }
+                    if (org.openmw.ui.controls.TouchControls.companionTouchLayout) {
+                        // Custom touch layout: both are fixed by EngineActivity (cursor on, touch
+                        // click off), so their rows would be switches that do nothing.
+                        item { TouchLayoutInputNote() }
+                        item { TopKeyboardButtonRow() }
+                        item { TopQuickSlotsButtonRow() }
+                    } else {
+                        item { TouchInputRow() }
+                        item { GameCursorRow() }
+                        item { TopKeyboardButtonRow() }
+                        item { TopQuickSlotsButtonRow() }
+                        item { InputPairNote() }
+                    }
                     // Gyro aiming. The tuning rows only appear once it is on: with it Off they
                     // would be controls for nothing.
                     item { OptionsSubLabel("Gyro aiming") }
@@ -23243,6 +23251,20 @@ private fun OptionsSubLabel(text: String) {
  *  EXCEPT that both-off is disallowed, so turning the last one off flips the other back on
  *  ([UiPreferences.setTouchInput] / [UiPreferences.setGameCursor]). Without this the auto-flip looks
  *  like a bug — you tap Off and the other row visibly changes by itself. */
+/** Replaces Touch input + Game cursor while the Custom touch layout is on (both fixed there). */
+@Composable
+private fun TouchLayoutInputNote() {
+    Text(
+        "With the touch layout, the game cursor is always on and touch input is off. Steer the " +
+            "cursor with Look and press the pointer button to click.",
+        color = BoneDim.copy(alpha = 0.8f),
+        fontSize = 10.sp,
+        fontFamily = MwBody,
+        lineHeight = 13.sp,
+        modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
+    )
+}
+
 @Composable
 private fun InputPairNote() {
     Text(
