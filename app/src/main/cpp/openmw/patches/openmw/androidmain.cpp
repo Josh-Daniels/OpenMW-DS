@@ -137,6 +137,13 @@ static std::atomic<bool> g_companionMapMounted{ false };
 static std::atomic<bool> g_companionMapModeSeen{ false };
 static std::atomic<bool> g_companionDsRestWait{ false };    // GM_Rest
 static std::atomic<bool> g_companionDsCrimeAlerts{ false }; // crime "reported" message: DS toast vs native
+// Gyro aiming (companion-gyro-aim.patch). Mode: 0 Off, 1 Always, 2 ranged weapon or spell readied,
+// 3 any weapon (fists included) or spell readied. Off until Kotlin pushes the player's choice, so
+// a stray `enable gyroscope = true` in settings.cfg cannot turn the camera on its own.
+static std::atomic<int> g_companionGyroMode{ 0 };
+static std::atomic<float> g_companionGyroSensitivity{ 1.0f };
+static std::atomic<bool> g_companionGyroInvertX{ false };
+static std::atomic<bool> g_companionGyroInvertY{ false };
 static std::atomic<bool> g_companionDsSpellBuying{ false }; // GM_SpellBuying
 static std::atomic<bool> g_companionDsTraining{ false };    // GM_Training
 // Travel HAS a companion (DS) overlay (TravelOverlay + companion-travel-export /
@@ -1328,6 +1335,10 @@ extern "C" bool companionDsMapActive()
 }
 extern "C" bool companionDsRestWait() { return g_companionDsRestWait.load(); }
 extern "C" bool companionDsCrimeAlerts() { return g_companionDsCrimeAlerts.load(); }
+extern "C" int companionGyroMode() { return g_companionGyroMode.load(); }
+extern "C" float companionGyroSensitivity() { return g_companionGyroSensitivity.load(); }
+extern "C" bool companionGyroInvertX() { return g_companionGyroInvertX.load(); }
+extern "C" bool companionGyroInvertY() { return g_companionGyroInvertY.load(); }
 extern "C" bool companionDsSpellBuying() { return g_companionDsSpellBuying.load(); }
 extern "C" bool companionDsTraining() { return g_companionDsTraining.load(); }
 extern "C" bool companionDsTravel() { return g_companionDsTravel.load(); }
@@ -1387,6 +1398,15 @@ extern "C" JNIEXPORT void JNICALL
 Java_org_openmw_EngineActivity_setCompanionDsCrimeAlerts(JNIEnv*, jclass, jboolean on)
 {
     g_companionDsCrimeAlerts.store(on == JNI_TRUE);
+}
+extern "C" JNIEXPORT void JNICALL
+Java_org_openmw_EngineActivity_setCompanionGyro(
+    JNIEnv*, jclass, jint mode, jfloat sensitivity, jboolean invertX, jboolean invertY)
+{
+    g_companionGyroMode.store(mode);
+    g_companionGyroSensitivity.store(sensitivity);
+    g_companionGyroInvertX.store(invertX == JNI_TRUE);
+    g_companionGyroInvertY.store(invertY == JNI_TRUE);
 }
 extern "C" JNIEXPORT void JNICALL
 Java_org_openmw_EngineActivity_setCompanionDsSpellBuying(JNIEnv*, jclass, jboolean on)

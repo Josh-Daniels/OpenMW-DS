@@ -6,11 +6,27 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyCharacterMap
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.widget.FrameLayout
 import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import org.libsdl.app.SDLActivity
+import org.libsdl.app.SDLControllerManager
+import org.openmw.ui.controls.CompanionFrame
+import org.openmw.ui.controls.CompanionSideControls
+import org.openmw.ui.controls.ScaledCompanion
+import org.openmw.ui.controls.TouchControls
+import org.openmw.utils.DisplayRoles
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -116,14 +132,101 @@ class CompanionActivity : ComponentActivity() {
             }
         }
 
-        setContent {
-            val visible by companionVisible.collectAsState()
-            // Composed away rather than the window being removed, which is the closest analogue of
-            // the Presentation path's hide()/show(): the window stays put and simply draws nothing,
-            // so returning from a background/shrink does not have to relaunch an activity.
-            if (visible) CompanionScreen()
+        forwardToGame = DisplayRoles.isCustom(this)
+
+        // Two views: the touch controls across the whole window (only drawn in the Custom touch
+        // layout) and the companion on top. The companion gets its OWN ComposeView, sized by
+        // layoutCompanionView, rather than being a child of the controls' layout: the companion
+        // measures item popups with boundsInRoot, which must be relative to the companion itself.
+        val root = FrameLayout(this)
+        val controlsView = ComposeView(this).apply {
+            setContent {
+                val visible by companionVisible.collectAsState()
+                if (visible && TouchControls.companionTouchLayout) CompanionSideControls()
+            }
+        }
+        val companionView = ComposeView(this).apply {
+            setContent {
+                val visible by companionVisible.collectAsState()
+                // Composed away rather than the window being removed, which is the closest analogue
+                // of the Presentation path's hide()/show(): the window stays put and simply draws
+                // nothing, so returning from a background/shrink does not have to relaunch an
+                // activity.
+                if (visible) ScaledCompanion(TouchControls.companionTouchLayout) { CompanionScreen() }
+            }
+        }
+        root.addView(controlsView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        root.addView(companionView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        setContentView(root)
+        root.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) layoutCompanionView(root, companionView)
+        }
+        lifecycleScope.launch {
+            snapshotFlow { TouchControls.companionTouchLayout }.collect {
+                layoutCompanionView(root, companionView)
+            }
         }
     }
+
+    /** Full window normally; [CompanionFrame.rect] in the Custom touch layout. */
+    private fun layoutCompanionView(root: FrameLayout, companionView: View) {
+        val w = root.width
+        val h = root.height
+        val lp = if (TouchControls.companionTouchLayout && w > 0 && h > 0) {
+            val r = CompanionFrame.rect(w, h)
+            FrameLayout.LayoutParams(r.width(), r.height()).apply {
+                gravity = Gravity.TOP or Gravity.START
+                leftMargin = r.left
+                topMargin = r.top
+            }
+        } else FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT)
+        companionView.layoutParams = lp
+    }
+
+    /**
+     * CUSTOM PROFILE: pass controller (and hardware keyboard) input straight to the game.
+     *
+     * The companion launches after the game, so its display becomes the focused one, which is where
+     * Android sends a controller's events (class KDoc). The presets cope with one tap on the game
+     * screen; on Custom the game screen may be a TV, so that tap is impossible and the controller
+     * would never reach the game (GitHub report Dec 2026, reproduced with an overlay display).
+     * Moving the game's task to the front instead was tried and DESTROYED this activity in a loop,
+     * so the events are forwarded instead: SDL's own public handlers, the same ones the game's
+     * window would have called. The game's window keeps focus on its OWN display meanwhile
+     * (`onWindowFocusChanged(): true` in the SDL log), so SDL and OpenMW accept the input.
+     *
+     * Covers this window AND the focus anchor, which holds the focused display once this window is
+     * non-focusable. On-screen navigation keys (BACK from the gesture bar is a virtual device) and
+     * volume keys are left to the system.
+     */
+    private var forwardToGame = false
+
+    private fun isGameKey(event: KeyEvent): Boolean {
+        if (event.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD) return false
+        return when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE,
+            KeyEvent.KEYCODE_POWER, KeyEvent.KEYCODE_HOME, KeyEvent.KEYCODE_APP_SWITCH -> false
+            else -> true
+        }
+    }
+
+    private fun forwardKey(event: KeyEvent): Boolean {
+        if (!forwardToGame || !isGameKey(event)) return false
+        return runCatching { SDLActivity.handleKeyEvent(null, event.keyCode, event, null) }
+            .getOrDefault(false)
+    }
+
+    private fun forwardMotion(event: MotionEvent): Boolean {
+        if (!forwardToGame) return false
+        if (event.source and InputDevice.SOURCE_JOYSTICK != InputDevice.SOURCE_JOYSTICK) return false
+        return runCatching { SDLControllerManager.handleJoystickMotionEvent(event) }.getOrDefault(false)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        forwardKey(event) || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean =
+        forwardMotion(ev) || super.dispatchGenericMotionEvent(ev)
 
     override fun onStart() {
         super.onStart()
@@ -317,7 +420,15 @@ class CompanionActivity : ComponentActivity() {
             this.token = token
             gravity = Gravity.TOP or Gravity.START
         }
-        val view = View(this)
+        // Forwards controller input to the game on Custom (see forwardToGame): once this anchor is
+        // the focused window on this display, every controller event arrives here.
+        val view = object : View(this) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+                forwardKey(event) || super.dispatchKeyEvent(event)
+
+            override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+                forwardMotion(event) || super.dispatchGenericMotionEvent(event)
+        }
         return runCatching { windowManager.addView(view, lp) }
             .onSuccess {
                 focusAnchorView = view

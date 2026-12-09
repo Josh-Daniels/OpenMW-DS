@@ -52,6 +52,7 @@ import android.system.Os
 import android.util.Log
 import android.view.Choreographer
 import android.view.KeyEvent
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -107,6 +108,8 @@ import kotlinx.coroutines.runBlocking
 import org.libsdl.app.SDLActivity
 import org.openmw.ui.controls.HapticEffect
 import org.openmw.ui.controls.TouchControls
+import org.openmw.ui.controls.CompanionFrame
+import org.openmw.ui.controls.ScaledCompanion
 import org.openmw.ui.controls.MouseIcon
 import org.openmw.ui.controls.ResizableDraggableButton
 import org.openmw.ui.controls.ResizableDraggableRightThumbstick
@@ -1152,6 +1155,11 @@ class EngineActivity : SDLActivity() {
         @JvmStatic external fun setCompanionDsMap(on: Boolean)
         @JvmStatic external fun setCompanionDsRestWait(on: Boolean)
         @JvmStatic external fun setCompanionDsCrimeAlerts(on: Boolean)
+        // Gyro aiming (companion-gyro-aim.patch): mode is GyroMode.nativeCode; sensitivity is a
+        // multiplier on the engine's own gyro sensitivity settings.
+        @JvmStatic external fun setCompanionGyro(
+            mode: Int, sensitivity: Float, invertX: Boolean, invertY: Boolean,
+        )
         // Dialogue-service windows (GM_SpellBuying / GM_Training) that push over GM_Dialogue.
         // Pending (locked VANILLA) until each gets a companion overlay, so these push false today.
         @JvmStatic external fun setCompanionDsSpellBuying(on: Boolean)
@@ -1518,6 +1526,24 @@ class EngineActivity : SDLActivity() {
             "game_ui_spellbuying" to { on: Boolean -> setCompanionDsSpellBuying(on) },
             "game_ui_training" to { on: Boolean -> setCompanionDsTraining(on) },
         )
+        // Gyro aiming: one push carrying all four values, on launch and on every change. The engine
+        // starts with gyro OFF until this arrives, whatever settings.cfg says.
+        // NEVER on the single-screen layouts (Single Screen, or Custom with no companion): the only
+        // control for it is on the companion screen, which they do not have, so a default-on gyro
+        // there would be impossible to turn off. Pushing nothing leaves the engine at Off.
+        if (!DisplayRoles.singleScreen(this)) lifecycleScope.launch {
+            combine(
+                UiPreferences.gyroModeFlow(),
+                UiPreferences.gyroSensitivityFlow(),
+                UiPreferences.gyroInvertXFlow(),
+                UiPreferences.gyroInvertYFlow(),
+            ) { mode, sensitivity, invertX, invertY ->
+                { setCompanionGyro(mode.nativeCode, sensitivity, invertX, invertY) }
+            }.collect { push ->
+                runCatching { push() }.onFailure { Log.e(TAG, "setCompanionGyro failed", it) }
+            }
+        }
+
         dsPushes.forEach { (key, push) ->
             lifecycleScope.launch {
                 UiPreferences.gameUiModeFlow(key).collect { mode ->
@@ -2169,6 +2195,7 @@ class EngineActivity : SDLActivity() {
         decor.post {
             if (pauseOverlayView != null) return@post
             val token = decor.windowToken ?: return@post
+            val touchLayout = CompanionActivity.instance != null && TouchControls.companionTouchLayout
             val overlay = ComposeView(hostContext).apply {
                 setViewTreeLifecycleOwner(this@EngineActivity)
                 setViewTreeViewModelStoreOwner(this@EngineActivity)
@@ -2182,17 +2209,30 @@ class EngineActivity : SDLActivity() {
                     // on the bottom one. (It used to be excluded from the game font as well; since
                     // Aug 21 2026 OptionsMenuOverlay provides that for itself, so the only thing
                     // being avoided here is the top-screen opacity local.)
-                    AdaptiveDimmedWindow { OptionsMenuOverlay() }
+                    // Custom touch layout: the same scaling as the companion it sits over.
+                    ScaledCompanion(touchLayout) { AdaptiveDimmedWindow { OptionsMenuOverlay() } }
                 }
             }
+            // Custom touch layout: cover only the companion's box, never the side controls (a
+            // full-window panel would swallow every touch on them, Menu included).
+            val frame = if (touchLayout && decor.width > 0 && decor.height > 0) {
+                CompanionFrame.rect(decor.width, decor.height)
+            } else null
             val lp = WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
+                frame?.width() ?: WindowManager.LayoutParams.MATCH_PARENT,
+                frame?.height() ?: WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                 PixelFormat.TRANSLUCENT
-            ).apply { this.token = token }
+            ).apply {
+                this.token = token
+                if (frame != null) {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = frame.left
+                    y = frame.top
+                }
+            }
             runCatching { wm.addView(overlay, lp) }
                 .onSuccess {
                     pauseOverlayView = overlay

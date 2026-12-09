@@ -1,0 +1,150 @@
+--- a/apps/openmw/mwinput/gyromanager.cpp
++++ b/apps/openmw/mwinput/gyromanager.cpp
+@@ -7,10 +7,93 @@
+ 
+ #include <components/settings/values.hpp>
+ 
++#ifdef __ANDROID__
++#include "../mwbase/windowmanager.hpp"
++#include "../mwmechanics/actorutil.hpp"
++#include "../mwmechanics/creaturestats.hpp"
++#include "../mwmechanics/drawstate.hpp"
++#include "../mwmechanics/weapontype.hpp"
++#include "../mwworld/class.hpp"
++#include "../mwworld/esmstore.hpp"
++#include "../mwworld/inventorystore.hpp"
++
++#include <components/esm/defs.hpp>
++#include <components/esm3/loadench.hpp>
++#include <components/esm3/loadspel.hpp>
++#include <components/esm3/loadweap.hpp>
++
++// OpenMW-DS gyro aiming: the player's choices from the DS Controls page (androidmain.cpp).
++extern "C" int companionGyroMode();
++extern "C" float companionGyroSensitivity();
++extern "C" bool companionGyroInvertX();
++extern "C" bool companionGyroInvertY();
++#endif
++
+ namespace MWInput
+ {
+     namespace
+     {
++#ifdef __ANDROID__
++        // Whether what the player would cast right now (the selected spell, or failing that the
++        // selected enchanted item, the same order character.cpp uses) has ANY effect cast on touch
++        // or on a target: both need pointing at someone. Only a purely self-cast spell is excluded,
++        // and a spell mixing self with touch or target effects still counts.
++        bool companionSelectedCastIsAimed(const MWWorld::Ptr& player)
++        {
++            const MWWorld::ESMStore& store = *MWBase::Environment::get().getESMStore();
++            const ESM::EffectList* effects = nullptr;
++            const ESM::RefId& spellId = MWBase::Environment::get().getWindowManager()->getSelectedSpell();
++            if (!spellId.empty())
++            {
++                if (const ESM::Spell* spell = store.get<ESM::Spell>().search(spellId))
++                    effects = &spell->mEffects;
++            }
++            else
++            {
++                const MWWorld::InventoryStore& inv = player.getClass().getInventoryStore(player);
++                const auto item = inv.getSelectedEnchantItem();
++                if (item != inv.end())
++                {
++                    const ESM::RefId enchantId = item->getClass().getEnchantment(*item);
++                    if (const ESM::Enchantment* enchantment = store.get<ESM::Enchantment>().search(enchantId))
++                        effects = &enchantment->mEffects;
++                }
++            }
++            if (effects == nullptr)
++                return false;
++            for (const ESM::IndexedENAMstruct& effect : effects->mList)
++                if (effect.mData.mRange == ESM::RT_Touch || effect.mData.mRange == ESM::RT_Target)
++                    return true;
++            return false;
++        }
++
++        // Mode 1 = always. Mode 2 = a ranged or thrown weapon is readied, or a spell whose selected
++        // cast has a touch or target effect. Mode 3 = any weapon (fists included) or any spell is readied.
++        // Anything else (0 = off) turns nothing.
++        bool companionGyroStanceAllows()
++        {
++            const int mode = companionGyroMode();
++            if (mode == 1)
++                return true;
++            if (mode != 2 && mode != 3)
++                return false;
++            const MWWorld::Ptr player = MWMechanics::getPlayer();
++            if (player.isEmpty())
++                return false;
++            const MWMechanics::DrawState drawState = player.getClass().getCreatureStats(player).getDrawState();
++            if (drawState == MWMechanics::DrawState::Spell)
++                return mode == 3 || companionSelectedCastIsAimed(player);
++            if (drawState != MWMechanics::DrawState::Weapon)
++                return false;
++            if (mode == 3)
++                return true;
++            int weaptype = ESM::Weapon::None;
++            MWMechanics::getActiveWeapon(player, &weaptype);
++            const ESM::WeaponType::Class weaponClass = MWMechanics::getWeaponType(weaptype)->mWeaponClass;
++            return weaponClass == ESM::WeaponType::Ranged || weaponClass == ESM::WeaponType::Thrown;
++        }
++#endif
++
+         float getAxisValue(Settings::GyroscopeAxis axis, float threshold, std::array<float, 3> values)
+         {
+             const float value = [&] {
+@@ -41,10 +124,20 @@
+     {
+         if (mGuiCursorEnabled)
+             return;
++#ifdef __ANDROID__
++        if (!companionGyroStanceAllows())
++            return;
++#endif
+ 
+         const float threshold = Settings::input().mGyroInputThreshold;
+-        const float gyroH = getAxisValue(Settings::input().mGyroHorizontalAxis, threshold, values);
+-        const float gyroV = getAxisValue(Settings::input().mGyroVerticalAxis, threshold, values);
++        float gyroH = getAxisValue(Settings::input().mGyroHorizontalAxis, threshold, values);
++        float gyroV = getAxisValue(Settings::input().mGyroVerticalAxis, threshold, values);
++#ifdef __ANDROID__
++        // DS inversion flips the configured axis; DS sensitivity multiplies the configured one.
++        const float companionSensitivity = companionGyroSensitivity();
++        gyroH *= (companionGyroInvertX() ? -companionSensitivity : companionSensitivity);
++        gyroV *= (companionGyroInvertY() ? -companionSensitivity : companionSensitivity);
++#endif
+ 
+         if (gyroH == 0.f && gyroV == 0.f)
+             return;
+--- a/apps/openmw/mwinput/sensormanager.cpp
++++ b/apps/openmw/mwinput/sensormanager.cpp
+@@ -3,6 +3,10 @@
+ #include <components/debug/debuglog.hpp>
+ #include <components/settings/values.hpp>
+ 
++#ifdef __ANDROID__
++extern "C" int companionGyroMode();
++#endif
++
+ namespace MWInput
+ {
+     SensorManager::SensorManager()
+@@ -156,6 +160,17 @@
+ 
+     void SensorManager::update(float dt)
+     {
++#ifdef __ANDROID__
++        // OpenMW-DS: the DS Controls page owns whether the gyroscope runs at all. Mirror it into the
++        // engine setting (which the input manager and this class both gate on) and reopen the sensor,
++        // so turning gyro aiming Off also releases the sensor rather than just ignoring it.
++        const bool companionGyroOn = companionGyroMode() != 0;
++        if (Settings::input().mEnableGyroscope != companionGyroOn)
++        {
++            Settings::input().mEnableGyroscope.set(companionGyroOn);
++            init();
++        }
++#endif
+         mGyroUpdateTimer += dt;
+         if (mGyroUpdateTimer > 0.5f)
+         {

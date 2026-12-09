@@ -171,6 +171,21 @@ fun Joystick(
 
 private var joystickRegistered = false
 
+/**
+ * A button on the same virtual SDL controller the virtual sticks drive ([keycode] in Android's
+ * numbering, e.g. KEYCODE_DPAD_UP; SDL maps it to the gamepad button). Used by the Custom touch
+ * layout's D-pad so menus get real gamepad D-pad input, which OpenMW's `gamepadToGuiControl` turns
+ * into menu navigation (and the DS overlays' controller nav sees). Registers the device on first use.
+ */
+fun virtualPadButton(keycode: Int, down: Boolean) {
+    if (!joystickRegistered) updateStickTest(0, 0f, 0f)
+    val deviceId = 1384510555
+    runCatching {
+        if (down) SDLControllerManager.onNativePadDown(deviceId, keycode)
+        else SDLControllerManager.onNativePadUp(deviceId, keycode)
+    }.onFailure { Log.e("SDL_INPUT", "virtual pad button $keycode failed", it) }
+}
+
 fun updateStickTest(stickId: Int, x: Float, y: Float) {
     val deviceId = 1384510555
     if (!joystickRegistered) {

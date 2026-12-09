@@ -776,6 +776,19 @@ const val FAV_SLOTS_DEFAULT = 2
  *  at 1.25 it does not (device-checked Oct 29 2026); the floor is the smallest that stays legible on this
  *  3.9" panel. */
 val TEXT_SIZE_RANGE = 0.85f..1.25f
+
+/**
+ * Gyro aiming: when the device's gyroscope turns the camera. [nativeCode] is what
+ * `EngineActivity.setCompanionGyro` sends, read by `companion-gyro-aim.patch`'s `GyroManager` gate,
+ * so the numbers must not be reordered. RANGED = a bow, crossbow or thrown weapon, or a spell, is
+ * readied. DRAWN = any weapon (fists included) or a spell is readied.
+ */
+enum class GyroMode(val nativeCode: Int) { OFF(0), ALWAYS(1), RANGED(2), DRAWN(3) }
+
+/** Gyro sensitivity, as a multiplier on the engine's own `gyro * sensitivity` settings (1.0 each). */
+val GYRO_SENSITIVITY_RANGE = 0.25f..3.0f
+// 150%: the developer's pick after testing on the Thor (Dec 9 2026); the engine's own 1.0 felt slow.
+const val GYRO_SENSITIVITY_DEFAULT = 1.5f
 const val TEXT_SIZE_DEFAULT = 1.0f
 
 /** HUD minimap pinch zoom, a multiplier on the minimap's fixed crop (`MINIMAP_CROP_FRACTION`) (1.0 = unchanged).
@@ -862,6 +875,10 @@ object UiPreferences {
     // On-screen FPS counter + frametime graph (top right of the game screen). Developer Tools
     // only, default OFF: it is a diagnostic, and an always-on overlay costs a compositing layer.
     private const val FPS_OVERLAY = "dev_fps_overlay"
+    private const val GYRO_MODE = "gyro_mode"
+    private const val GYRO_SENSITIVITY = "gyro_sensitivity"
+    private const val GYRO_INVERT_X = "gyro_invert_x"
+    private const val GYRO_INVERT_Y = "gyro_invert_y"
     private const val HUD_ON_PREFIX = "hud_on_"
     // ALPHA3_OVERLAY ("alpha3_overlay") — REMOVED (Aug 2026) with the overlay it gated. The stored
     // key is deliberately NOT migrated or cleaned up: nothing reads it, and leaving it costs one
@@ -1068,6 +1085,15 @@ object UiPreferences {
     // combat. Default true (also shown on the top screen).
     private val playerCombatFlow = MutableStateFlow(true)
     private val fpsOverlayFlow = MutableStateFlow(false)
+
+    // Gyro aiming (Controls page). Default RANGED (Dec 9 2026): it only ever acts with a ranged
+    // weapon or an aimed spell readied, which is when the small sticks are hardest to aim with.
+    // Never applied on the Single Screen profile, which has no menu to turn it off from (see the
+    // push in EngineActivity). The engine side is companion-gyro-aim.patch.
+    private val gyroModeFlow = MutableStateFlow(GyroMode.RANGED)
+    private val gyroSensitivityFlow = MutableStateFlow(GYRO_SENSITIVITY_DEFAULT)
+    private val gyroInvertXFlow = MutableStateFlow(false)
+    private val gyroInvertYFlow = MutableStateFlow(false)
 
     // HUD elements are always drawn on the bottom screen by the companion; this Boolean toggles
     // whether the NATIVE top-screen version is visible (true = On/visible, false = Off/hidden).
@@ -1335,6 +1361,12 @@ object UiPreferences {
             ?.let { persuasionLocationFlow.value = it }
         playerCombatFlow.value = p.getBoolean(PLAYER_COMBAT, true)
         fpsOverlayFlow.value = p.getBoolean(FPS_OVERLAY, false)
+        gyroModeFlow.value = p.getString(GYRO_MODE, null)
+            ?.let { runCatching { GyroMode.valueOf(it) }.getOrNull() } ?: GyroMode.RANGED
+        gyroSensitivityFlow.value =
+            p.getFloat(GYRO_SENSITIVITY, GYRO_SENSITIVITY_DEFAULT).coerceIn(GYRO_SENSITIVITY_RANGE)
+        gyroInvertXFlow.value = p.getBoolean(GYRO_INVERT_X, false)
+        gyroInvertYFlow.value = p.getBoolean(GYRO_INVERT_Y, false)
         HUD_ELEMENTS.forEach { el ->
             hudFlows.getValue(el.key).value = p.getBoolean(HUD_ON_PREFIX + el.key, hudDefaultOn(el.key))
         }
@@ -1985,6 +2017,40 @@ object UiPreferences {
     fun setFpsOverlay(context: Context, enabled: Boolean) {
         fpsOverlayFlow.value = enabled
         editor(context).putBoolean(FPS_OVERLAY, enabled).apply()
+    }
+
+    /** When the gyroscope turns the camera. */
+    fun gyroModeFlow(): StateFlow<GyroMode> = gyroModeFlow.asStateFlow()
+
+    fun setGyroMode(context: Context, mode: GyroMode) {
+        gyroModeFlow.value = mode
+        editor(context).putString(GYRO_MODE, mode.name).apply()
+    }
+
+    /** Gyro sensitivity multiplier (1.0 = the engine's own speed). */
+    fun gyroSensitivityFlow(): StateFlow<Float> = gyroSensitivityFlow.asStateFlow()
+
+    /** Set the gyro sensitivity and persist. Clamped to [GYRO_SENSITIVITY_RANGE]. */
+    fun setGyroSensitivity(context: Context, value: Float) {
+        val v = value.coerceIn(GYRO_SENSITIVITY_RANGE)
+        gyroSensitivityFlow.value = v
+        editor(context).putFloat(GYRO_SENSITIVITY, v).apply()
+    }
+
+    /** Whether gyro left/right is reversed. */
+    fun gyroInvertXFlow(): StateFlow<Boolean> = gyroInvertXFlow.asStateFlow()
+
+    fun setGyroInvertX(context: Context, inverted: Boolean) {
+        gyroInvertXFlow.value = inverted
+        editor(context).putBoolean(GYRO_INVERT_X, inverted).apply()
+    }
+
+    /** Whether gyro up/down is reversed. */
+    fun gyroInvertYFlow(): StateFlow<Boolean> = gyroInvertYFlow.asStateFlow()
+
+    fun setGyroInvertY(context: Context, inverted: Boolean) {
+        gyroInvertYFlow.value = inverted
+        editor(context).putBoolean(GYRO_INVERT_Y, inverted).apply()
     }
 
     /** Enable/disable the top-screen game cursor and persist. Mostly independent of [setTouchInput]

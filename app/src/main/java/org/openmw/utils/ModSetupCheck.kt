@@ -20,6 +20,9 @@ import java.io.RandomAccessFile
  * - a plugin whose master is missing, disabled, or loads AFTER it: ESMReader's "asks for parent
  *   file ... but it is not available or has been loaded in the wrong order";
  * - a `fallback-archive=` whose file is in no data folder: the archive registration throws.
+ * - no base game at all (`Morrowind.esm` or an `.omwgame` enabled): the engine loads what else is
+ *   listed and stops on the first global, "unknown global variable: gamehour". Fixed by putting
+ *   Morrowind.esm back FIRST ([Fix.EnableBaseGame]) when it is installed.
  *
  * WARNINGs (a data folder that is not on the device, the same folder registered twice, two
  * different `Data Files` folders at once) do not stop the game but cost load time or load files the
@@ -41,6 +44,9 @@ object ModSetupCheck {
 
     /** What `World::loadContentFiles` has a loader for. Mirrors `ENGINE_CONTENT_EXTENSIONS`. */
     private val LOADABLE_EXTENSIONS = setOf("esm", "esp", "omwgame", "omwaddon", "omwscripts", "project")
+
+    /** The base game's master file. Without it (or an .omwgame) the engine cannot start. */
+    private const val BASE_GAME = "Morrowind.esm"
 
     /** Only the TES3 header is needed for the master list; it sits at the very start of the file. */
     private const val MAX_HEADER_BYTES = 256 * 1024
@@ -73,6 +79,12 @@ object ModSetupCheck {
         /** Add `fallback-archive=<archive>` for an archive found in a data folder. */
         data class RegisterArchive(val value: String) : Fix {
             override val label get() = "Register $value"
+        }
+
+        /** Put the base game file first in the load order, enabled: re-enables and moves an
+         *  existing (`;content=`) entry, or adds one when there is none. */
+        data class EnableBaseGame(val value: String) : Fix {
+            override val label get() = "Add $value"
         }
 
         /** Remove a `fallback-archive=` line whose archive is not on the device. */
@@ -267,6 +279,16 @@ object ModSetupCheck {
                 continue
             }
             val file = onDisk[name.lowercase()]
+            if (file == null && name.equals(BASE_GAME, ignoreCase = true)) {
+                // Not "disable it": without the base game the engine stops at its first global
+                // ("unknown global variable: gamehour"), so the folder is what needs fixing.
+                findings += Finding(
+                    Severity.ERROR,
+                    "$name is not in any data folder, so the game cannot start. Select your " +
+                        "game files again.",
+                )
+                continue
+            }
             if (file == null) {
                 findings += Finding(
                     Severity.ERROR,
@@ -306,6 +328,27 @@ object ModSetupCheck {
                     )
                 }
             }
+        }
+
+        // ---- The base game itself ----
+        // Every save and script needs the globals Morrowind.esm defines; without it the engine
+        // loads whatever else is listed and then stops on the first one ("unknown global variable:
+        // gamehour", GitHub report Dec 2026). Nothing above catches it when the remaining content is
+        // .omwscripts only or plugins with no master list. A total conversion's .omwgame counts.
+        val hasBaseGame = enabledContent.any {
+            it.value.equals(BASE_GAME, ignoreCase = true) || ext(it.value) == "omwgame"
+        }
+        if (!hasBaseGame) {
+            val installed = onDisk[BASE_GAME.lowercase()]
+            findings += if (installed != null) Finding(
+                Severity.ERROR,
+                "$BASE_GAME is not enabled in the load order, so the game cannot start.",
+                Fix.EnableBaseGame(installed.name),
+            ) else Finding(
+                Severity.ERROR,
+                "$BASE_GAME is not in the load order or in any data folder, so the game cannot " +
+                    "start. Select your game files again.",
+            )
         }
 
         // ---- Archives sitting in a data folder that nothing registers ----
@@ -428,6 +471,12 @@ object ModSetupCheck {
                     others += "fallback-archive=$name"
                 }
                 cfg[ConfigKeyType.Others] = others
+            }
+            is Fix.EnableBaseGame -> {
+                val i = indexOfValue(content, fix.value)
+                if (i >= 0) content.removeAt(i)
+                content.add(0, "content=${fix.value}")
+                cfg[ConfigKeyType.Content] = content
             }
             is Fix.RegisterArchive -> {
                 if (others.none { bodyOf(it).equals("fallback-archive=${fix.value}", ignoreCase = true) }) {

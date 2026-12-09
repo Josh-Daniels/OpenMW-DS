@@ -13999,7 +13999,11 @@ private fun SplashPanel() {
             when {
                 // = rolesSwapped() for every preset; the Custom profile also needs it whenever its
                 // companion is an Activity, which is what causes the boot-time controller steal.
-                DisplayRoles.companionUsesActivity(context) -> SPLASH_NOTICE_SWAPPED_CONTROLS
+                // Not on Custom: there the companion passes the controller through to the game
+                // (CompanionActivity.forwardToGame), so no tap is needed, and the game screen may
+                // be a TV that cannot be tapped at all.
+                DisplayRoles.companionUsesActivity(context) && !DisplayRoles.isCustom(context) ->
+                    SPLASH_NOTICE_SWAPPED_CONTROLS
                 tamrielDataEnabledInConfig(File(Constants.USER_OPENMW_CFG)) ->
                     SPLASH_NOTICE_TAMRIEL_REBUILT
                 else -> null
@@ -21308,6 +21312,7 @@ private fun OptionsSubPage(
     // Read here rather than inside the page's own branch: the rows are emitted from the LazyColumn's
     // item scope, which is not a composable context.
     val developerMode by UiPreferences.developerModeFlow().collectAsState()
+    val gyroMode by UiPreferences.gyroModeFlow().collectAsState()
 
     Column(Modifier.fillMaxSize()) {
         OptionsSubPageHeader(page.title, onBack)
@@ -21379,6 +21384,15 @@ private fun OptionsSubPage(
                     item { TopKeyboardButtonRow() }
                     item { TopQuickSlotsButtonRow() }
                     item { InputPairNote() }
+                    // Gyro aiming. The tuning rows only appear once it is on: with it Off they
+                    // would be controls for nothing.
+                    item { OptionsSubLabel("Gyro aiming") }
+                    item { GyroModeRow() }
+                    if (gyroMode != GyroMode.OFF) {
+                        item { GyroSensitivityRow() }
+                        item { GyroInvertRow(horizontal = true) }
+                        item { GyroInvertRow(horizontal = false) }
+                    }
                 }
 
                 // DEVELOPER TOOLS: cheats and test helpers, plus the settings that are correct by
@@ -23241,6 +23255,145 @@ private fun InputPairNote() {
         modifier = Modifier.padding(top = 2.dp, bottom = 6.dp)
     )
 }
+
+/** Gyro aiming mode (Controls page): when tilting the device turns the camera. Four ways, ordered
+ *  most-on to off like the On/Off rows. The weapon-dependent modes are decided by the ENGINE every
+ *  frame from the player's draw state (`companion-gyro-aim.patch`), so drawing a bow switches gyro
+ *  on with no round trip through Kotlin. Gyro never turns the camera while a menu is open. */
+@Composable
+private fun GyroModeRow() {
+    val context = LocalContext.current
+    val mode by UiPreferences.gyroModeFlow().collectAsState()
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+        Text("Gyro aiming", color = Bone, fontSize = 14.sp, fontFamily = MwBody)
+        Text(
+            "Tilt the device to aim the camera, on top of the sticks. Ranged: only with a bow, " +
+                "crossbow or throwing weapon readied, or a touch or target spell. Drawn: with any " +
+                "weapon, your fists or any spell readied. Always: whenever you are playing.",
+            color = BoneDim,
+            fontSize = 10.sp,
+            fontFamily = MwBody,
+            modifier = Modifier.padding(top = 1.dp)
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                GyroMode.ALWAYS to "Always",
+                GyroMode.DRAWN to "Drawn",
+                GyroMode.RANGED to "Ranged",
+                GyroMode.OFF to "Off",
+            ).forEach { (m, label) ->
+                OptionPill(
+                    Modifier.weight(1f),
+                    label = label,
+                    active = mode == m,
+                    enabled = true
+                ) { UiPreferences.setGyroMode(context, m) }
+            }
+        }
+    }
+}
+
+/** Gyro sensitivity, as a percentage of the engine's own speed (100% = what it does untouched;
+ *  the default is [GYRO_SENSITIVITY_DEFAULT], 150%).
+ *  Committed on release, matching [TextSizeRow]; nothing here can be felt until the menu closes
+ *  anyway, since gyro is paused while a menu is up. */
+@Composable
+private fun GyroSensitivityRow() {
+    val context = LocalContext.current
+    val saved by UiPreferences.gyroSensitivityFlow().collectAsState()
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    val shown = dragging ?: saved
+    val ticker = remember { SliderTickThrottle(steps = GYRO_SENSITIVITY_SLIDER_STEPS + 1) }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Gyro sensitivity", color = Bone, fontSize = 14.sp, fontFamily = MwBody,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                "${(shown * 100).roundToInt()}%",
+                color = BronzeLight, fontSize = 12.sp, fontFamily = MwData
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(
+            "How far the camera turns for each tilt. Applies when you let go.",
+            color = BoneDim, fontSize = 11.sp, fontFamily = MwBody
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "${(GYRO_SENSITIVITY_RANGE.start * 100).roundToInt()}%",
+                color = BoneDim, fontSize = 11.sp, fontFamily = MwData
+            )
+            Slider(
+                value = shown,
+                onValueChange = { ticker.onValue(it, GYRO_SENSITIVITY_RANGE); dragging = it },
+                onValueChangeFinished = {
+                    dragging?.let { UiPreferences.setGyroSensitivity(context, it) }
+                    dragging = null
+                },
+                valueRange = GYRO_SENSITIVITY_RANGE,
+                steps = GYRO_SENSITIVITY_SLIDER_STEPS,
+                colors = SliderDefaults.colors(
+                    thumbColor = BronzeLight,
+                    activeTrackColor = BronzeLight,
+                    inactiveTrackColor = BronzeDark,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent
+                ),
+                modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+            )
+            Text(
+                "${(GYRO_SENSITIVITY_RANGE.endInclusive * 100).roundToInt()}%",
+                color = BoneDim, fontSize = 11.sp, fontFamily = MwData
+            )
+        }
+        ScopedResetButton("Reset gyro sensitivity") {
+            UiPreferences.setGyroSensitivity(context, GYRO_SENSITIVITY_DEFAULT)
+        }
+    }
+}
+
+/** Reverse one gyro axis ([On][Off], default Off). Left/right and up/down are separate rows
+ *  because players differ on each independently, the way flight-control inversion does. */
+@Composable
+private fun GyroInvertRow(horizontal: Boolean) {
+    val context = LocalContext.current
+    val inverted by (if (horizontal) UiPreferences.gyroInvertXFlow() else UiPreferences.gyroInvertYFlow())
+        .collectAsState()
+    val set: (Boolean) -> Unit = {
+        if (horizontal) UiPreferences.setGyroInvertX(context, it) else UiPreferences.setGyroInvertY(context, it)
+    }
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 9.dp)) {
+        Text(
+            if (horizontal) "Invert left and right" else "Invert up and down",
+            color = Bone, fontSize = 14.sp, fontFamily = MwBody
+        )
+        Text(
+            if (horizontal) "Turn the camera the opposite way when you tilt the device sideways."
+            else "Look the opposite way when you tilt the top of the device toward or away from you.",
+            color = BoneDim,
+            fontSize = 10.sp,
+            fontFamily = MwBody,
+            modifier = Modifier.padding(top = 1.dp)
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OptionPill(Modifier.weight(1f), label = "On", active = inverted, enabled = true) { set(true) }
+            OptionPill(Modifier.weight(1f), label = "Off", active = !inverted, enabled = true) { set(false) }
+        }
+    }
+}
+
+/** 25% to 300% in 25% steps: 11 intervals, so 10 interior stops. */
+private const val GYRO_SENSITIVITY_SLIDER_STEPS = 10
 
 /** The way into the DS UI controls reference, and since Aug 21 2026 the ONLY one — the duplicate
  *  pinned button on the top level is gone. Leads the CONTROLS page rather than closing it: it is the

@@ -53,7 +53,17 @@ object TouchControls {
     var allowed by mutableStateOf(false)
         private set
 
+    /**
+     * CUSTOM profile with a companion screen: whether the companion uses its TOUCH layout (shrunk
+     * to the middle of its screen with sticks and buttons either side, see CompanionTouchLayout)
+     * rather than filling the screen. Same mode rule as [allowed]. Read live by CompanionActivity
+     * and by EngineActivity's pause overlay.
+     */
+    var companionTouchLayout by mutableStateOf(false)
+        private set
+
     private var singleScreen = false
+    private var customCompanion = false
     private var mode = MODE_AUTO
     private var controllerConnected = false
 
@@ -72,9 +82,11 @@ object TouchControls {
         val app = context.applicationContext
         appContext = app
         singleScreen = DisplayRoles.singleScreen(context)
+        customCompanion = !singleScreen && DisplayRoles.isCustom(context) &&
+            DisplayRoles.companionDisplay(context) != null
         controllerConnected = isControllerConnected(app)
         recompute()
-        if (!singleScreen) return // never shown elsewhere; nothing to watch
+        if (!singleScreen && !customCompanion) return // never shown elsewhere; nothing to watch
 
         inputManager = (app.getSystemService(Context.INPUT_SERVICE) as InputManager).also {
             it.registerInputDeviceListener(listener, Handler(Looper.getMainLooper()))
@@ -102,11 +114,18 @@ object TouchControls {
     }
 
     private fun recompute() {
-        val next = singleScreen && when (mode) {
+        val wanted = when (mode) {
             MODE_ON -> true
             MODE_OFF -> false
             else -> !controllerConnected
         }
+        val nextLayout = customCompanion && wanted
+        if (nextLayout != companionTouchLayout) {
+            Log.i(TAG, "companion touch layout ${if (nextLayout) "ON" else "OFF"} " +
+                "(mode=$mode controller=$controllerConnected)")
+        }
+        companionTouchLayout = nextLayout
+        val next = singleScreen && wanted
         if (next != allowed) {
             Log.i(TAG, "touch controls ${if (next) "SHOWN" else "HIDDEN"} " +
                 "(singleScreen=$singleScreen mode=$mode controller=$controllerConnected)")

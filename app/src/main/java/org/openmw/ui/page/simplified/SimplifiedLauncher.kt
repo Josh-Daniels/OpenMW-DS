@@ -2621,14 +2621,19 @@ private fun SimplifiedSettingsScreen(onBack: () -> Unit) {
             }
 
             // Single Screen Device: the legacy Alpha3 touch controls (GitHub issue, Dec 2026).
-            // Shown ONLY while that profile is selected, since TouchControls never draws them on
-            // any other. Automatic = while no gamepad is connected (checked live in game).
-            if (displayProfile == DisplayRoles.PROFILE_SINGLE) {
+            // Custom: the same setting picks the companion's TOUCH layout (the companion shrunk to
+            // the middle, sticks and buttons either side) for players with no controller (Dec 2026).
+            // Shown ONLY under those two, since TouchControls never draws controls on any other.
+            // Automatic = while no gamepad is connected (checked live in game).
+            if (displayProfile == DisplayRoles.PROFILE_SINGLE || displayProfile == DisplayRoles.PROFILE_CUSTOM) {
                 val touchMode by remember(context) { GameFilesPreferences.loadTouchControlsMode(context) }
                     .collectAsState(initial = TouchControls.MODE_AUTO)
                 SettingRow(
                     title = stringResource(R.string.launcher_touch_controls),
-                    subtitle = stringResource(R.string.launcher_touch_controls_tip)
+                    subtitle = stringResource(
+                        if (displayProfile == DisplayRoles.PROFILE_CUSTOM) R.string.launcher_touch_controls_custom_tip
+                        else R.string.launcher_touch_controls_tip
+                    )
                 ) {
                     TouchControlsDropdown(
                         selected = touchMode,
