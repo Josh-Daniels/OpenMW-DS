@@ -186,6 +186,8 @@
     <string name="launcher_device_retroid">Retroid Dual Screen (Experimental)</string>
     <string name="launcher_device_single">Single Screen Device</string>
     <string name="launcher_touch_controls">Touch controls</string>
+    <string name="launcher_vibration">Vibration</string>
+    <string name="launcher_vibration_tip">Rumble when you swing, land a hit or punch, get hit, or take fall damage, plus a buzz when you tap a touch control button.</string>
     <string name="launcher_touch_controls_tip">On-screen thumbsticks and buttons for playing without a controller. Automatic shows them only while no controller is connected, and hides them as soon as one is. Takes effect the next time you start the game.</string>
     <string name="launcher_touch_controls_custom_tip">Playing without a controller, for example with the game on a TV. Shrinks the companion screen to the middle and puts thumbsticks and buttons on either side of it. Automatic uses this only while no controller is connected. Takes effect the next time you start the game.</string>
     <string name="launcher_touch_controls_auto">Automatic</string>

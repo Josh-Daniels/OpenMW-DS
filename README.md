@@ -7,10 +7,10 @@ more), several of which use both screens at once. There is full touch and contro
 
 **Other dual-screen devices.** In the launcher, go to Settings > Device. Choose **Retroid Dual Screen (Experimental)** for
 Retroid devices with the Dual Screen add-on, or **Custom (Experimental)** to choose the game screen and the second screen
-yourself on any other dual-screen device. Custom has an **Identify screens** button to show which screen is which. On these
-options you may need to tap the game screen once after it starts for the controller to work. Devices with only one screen
-can choose **Single Screen Device**, which plays with the game's original menus and adds a keyboard button and a
-quick slot button to the corner of the screen. If something goes wrong, Settings >
+yourself on any other dual-screen device. Custom has an **Identify screens** button to show which screen is which, and
+works with the game on a TV and a phone as the second screen. On Retroid you may need to tap the game screen once after
+it starts for the controller to work. Devices with only one screen can choose **Single Screen Device**, which plays with
+the game's original menus and adds a keyboard button and a quick slot button to the corner of the screen. If something goes wrong, Settings >
 Report a Problem creates a file you can attach to a GitHub issue.
 
 This project is a fork of **[Alpha3](#credits)**, a multi-engine Android launcher that can handle OpenMW,
@@ -36,7 +36,8 @@ Five tabs, live-updating while you play.
   combat target's health.
 - **Inventory**: the full item list with tap to equip, use or read, and long press for info, drop or favourite. Sortable
   and filterable by category, showing per-item weight, condition and enchantment charge.
-- **Spells**: spells, powers, scrolls and enchanted items. Tap to select, long press for info, add to favourites, delete spell. Learned
+- **Spells**: spells, powers, scrolls and enchanted items. Tap to select, long press for info, add to favourites, pin to
+  the top of the list, delete spell. Learned
   spells show their magicka cost, school and casting chance; scrolls and enchanted items show their charge. Every row
   summarises its first effect.
 - **Stats**: the character sheet, where every row opens a detail popup. Attributes, skills, health, magicka and
@@ -93,6 +94,18 @@ as the original does, quirks included.
 - An optional **quick slot button** on the top screen (Settings > Controls) that shows your 10 quick slots in a row
   along the bottom of the screen. Tap a slot to use it, or Edit to assign them. Single Screen Device always has it.
 - A built-in **DS UI Controls** reference page listing every non-obvious control, in Settings > Controls.
+- **Gyro aiming**: tilt the device to aim. Choose Always, Drawn (any weapon or spell drawn), Ranged (bows, crossbows,
+  thrown weapons, and touch or target spells; the default) or Off, with sensitivity and each axis's invert adjustable,
+  in Settings > Controls. Not available on Single Screen Device.
+- **Touch controls** for playing without a controller: on Single Screen Device, on-screen thumbsticks and buttons. On
+  Custom (for example the game on a TV with a phone as the second screen), the bottom screen shrinks to the Thor's
+  shape with thumbsticks, a D-pad and buttons either side; the game's pointer stays on, and the attack button becomes a
+  click while a menu is open. Set to Automatic, Always on or Off in the launcher; Automatic shows them only while no
+  controller is connected.
+- **Controllers on Custom** are passed through to the game screen, so a controller works even when the game is on a
+  screen you can't touch.
+- **Vibration** when you swing, land a hit or a punch, get hit, or take fall damage. On by default, switchable in the
+  launcher's Settings.
 - Sensible controller defaults are already applied for the Thor, and can be changed back in the game's own settings.
 
 ### Display & comfort
@@ -119,7 +132,7 @@ Reachable from the pause menu in game and from the title screen, organised into 
 | **Game Menus** | The Native/DS switch for each of the 15 menus above |
 | **Top Display** | Game brightness, the game's own HUD elements, DS overlay opacity, conversation window reset |
 | **Bottom Display** | Text size, interface sounds, inventory options, HUD favourite slot counts |
-| **Controls** | The DS UI Controls reference, touch input, game cursor, top-screen keyboard and quick slot buttons |
+| **Controls** | The DS UI Controls reference, touch input, game cursor, top-screen keyboard and quick slot buttons, gyro aiming |
 | **Developer Tools** | Screen dimming, the console, and test tools (god mode, noclip, stat and gold cheats, level-up and weather triggers) |
 
 Three presets sit above them: **All DS**, **Custom** and **All Native**, so you can try the whole DS layout in one tap
@@ -129,7 +142,7 @@ and go back just as easily.
 
 - **Mod load order**: drag to reorder, with a checkbox per plugin to enable or disable it without removing it.
 - **Mod folders**: your Data Files folder is set up automatically. To keep a mod in its own folder, tap the Data Files button, then **Add Mod Folder**. Remove folders the same way; removing one only takes it out of the game's setup, nothing is deleted from your device.
-- **Mod Setup** (in Settings): shows where your openmw.cfg is, explains the ways to install a mod, and checks your setup for problems that would stop the game from starting, with one-tap fixes. A warning appears on the home screen if there is one.
+- **Mod Setup** (in Settings): shows where your openmw.cfg is, explains the ways to install a mod, and checks your setup for problems that would stop the game from starting, with one-tap fixes, including a load order with the base game (Morrowind.esm) disabled. A warning appears on the home screen if there is one.
 - **Report a Problem** (in Settings): creates a bug report file with your logs, config files and screen details to attach to a GitHub issue, and can copy or save a description of your device's screens.
 - **Import your load order from Alpha3**, if you were using it before.
 - **Copy your saves and settings across from Alpha3.**
@@ -211,7 +224,8 @@ app, with its own files, not on top of Alpha3.
   editor.
 - Have a look through Settings.cfg to enable or disable anything you like.
 - I have already enabled controller support by default.
-- I have disabled haptics by default because I found it to vibrate at random even when standing still.
+- Vibration is on by default and only reacts to your own character (swings, hits, punches, getting hit, fall damage),
+  so other characters fighting nearby no longer set it off. Turn it off in the launcher's Settings > Vibration.
 - I have changed some in-game controller inputs for a better in-game experience. You can change them back in game.
 - To disable "toggle sneak" go to the in-game Settings > Scripts > OpenMW Controls > Toggle Sneak.
 - The bottom screen has its own settings, separate from these. Press Start in game, or use the DS Settings button on the

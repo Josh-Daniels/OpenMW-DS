@@ -606,17 +606,7 @@ class EngineActivity : SDLActivity() {
 
                         if (UIStateManager.tempCodeGroup == "OpenMW") {
                             AutoMouseModeComposable()
-                            SoundWatcher { name ->
-                                val effect = findHapticForSound(name)
-                                if (effect != null && isVibrationOn) {
-                                    vibrateHelper(this@EngineActivity, effect.amplitude, effect.duration)
-                                }
-                                addCustomLog(
-                                    "Sound: $name",
-                                    textSize = 10,
-                                    textColor = Color.White
-                                )
-                            }
+                            if (isVibrationOn) HapticWatcher()
                         } else {
                             Box(
                                 modifier = Modifier
@@ -1136,6 +1126,18 @@ class EngineActivity : SDLActivity() {
         /** Single Screen: touch controls showing, so drop the console/post-processing "Press Start" hints. See TouchControls. */
         @JvmStatic external fun setCompanionTouchControls(on: Boolean)
 
+        /** Rumble event codes queued since the last call (companion-haptics.patch); see HapticWatcher. */
+        @JvmStatic external fun drainCompanionHaptics(): IntArray?
+
+        /** Event code -> vibration, the strengths Alpha3's sound table used for the same actions. */
+        private val HAPTIC_EFFECTS = mapOf(
+            1 to HapticEffect(amplitude = 50, duration = 30),   // swing ("swoosh")
+            2 to HapticEffect(amplitude = 180, duration = 60),  // weapon hit landed
+            3 to HapticEffect(amplitude = 200, duration = 60),  // punch landed ("punch")
+            4 to HapticEffect(amplitude = 255, duration = 80),  // player hurt ("body hit")
+            5 to HapticEffect(amplitude = 180, duration = 120), // fall damage ("bodyfallmed")
+        )
+
         /**
          * Per-element DS-mode suppression (companion "Game UI" options). true = the element is in
          * DS mode, so the native top-screen window is suppressed (the companion draws it on the
@@ -1180,25 +1182,28 @@ class EngineActivity : SDLActivity() {
         external fun exportIconToPng(iconPath: String, outputPath: String)
     }
 
-    fun findHapticForSound(name: String): HapticEffect? {
-        val lower = name.lowercase()
-        return soundHaptics.entries.firstOrNull { (pattern, _) ->
-            lower.contains(pattern)
-        }?.value
-    }
-
+    /**
+     * Rumble for the PLAYER's own actions (Dec 9 2026). The engine queues an event code when the
+     * player swings, lands a hit or a punch, is hurt or takes fall damage
+     * (companion-haptics.patch); this drains the queue once a frame. It replaced Alpha3's sound
+     * sniffing (polling the last sound's NAME for "swoosh", "body hit", ...), which buzzed for any
+     * actor nearby, dropped sounds that played in the same frame, skipped repeats, and read an
+     * unguarded native string across threads. Composed only while vibration is on.
+     */
     @Composable
-    fun SoundWatcher(onSound: (String) -> Unit) {
-        var last by remember { mutableStateOf("") }
-
+    fun HapticWatcher() {
         LaunchedEffect(Unit) {
             while (true) {
                 withFrameNanos {
-                    val name = getLastResourceName()
-                    if (name.isNotEmpty() && name != last) {
-                        last = name
-                        onSound(name)
+                    val events: IntArray = runCatching { drainCompanionHaptics() }.getOrNull() ?: IntArray(0)
+                    // Several in one frame (a swing that lands) would only cut each other off:
+                    // play the strongest.
+                    var effect: HapticEffect? = null
+                    for (code in events) {
+                        val e = HAPTIC_EFFECTS[code] ?: continue
+                        if (effect == null || e.amplitude > effect.amplitude) effect = e
                     }
+                    if (effect != null) vibrateHelper(this@EngineActivity, effect.amplitude, effect.duration)
                 }
             }
         }

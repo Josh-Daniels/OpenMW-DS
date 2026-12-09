@@ -1408,6 +1408,32 @@ Java_org_openmw_EngineActivity_setCompanionGyro(
     g_companionGyroInvertX.store(invertX == JNI_TRUE);
     g_companionGyroInvertY.store(invertY == JNI_TRUE);
 }
+// Rumble events (companion-haptics.patch), raised by the engine when the PLAYER swings (1), lands a
+// weapon hit (2) or a punch (3), is hurt (4) or takes fall damage (5). Queued under a lock because
+// they are raised on the engine thread and drained on the Android UI thread; capped so a long stall
+// cannot grow it. Replaces polling hackyRumble's g_lastResourceName, an unguarded std::string that
+// was read across threads and only ever held the latest sound.
+static std::mutex g_companionHapticMutex;
+static std::vector<int> g_companionHaptics;
+extern "C" void companionHapticEvent(int code)
+{
+    std::lock_guard<std::mutex> lock(g_companionHapticMutex);
+    if (g_companionHaptics.size() < 16)
+        g_companionHaptics.push_back(code);
+}
+extern "C" JNIEXPORT jintArray JNICALL
+Java_org_openmw_EngineActivity_drainCompanionHaptics(JNIEnv* env, jclass)
+{
+    std::vector<int> events;
+    {
+        std::lock_guard<std::mutex> lock(g_companionHapticMutex);
+        events.swap(g_companionHaptics);
+    }
+    jintArray out = env->NewIntArray(static_cast<jsize>(events.size()));
+    if (out != nullptr && !events.empty())
+        env->SetIntArrayRegion(out, 0, static_cast<jsize>(events.size()), events.data());
+    return out;
+}
 extern "C" JNIEXPORT void JNICALL
 Java_org_openmw_EngineActivity_setCompanionDsSpellBuying(JNIEnv*, jclass, jboolean on)
 {

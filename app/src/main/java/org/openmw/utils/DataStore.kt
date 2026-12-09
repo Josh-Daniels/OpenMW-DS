@@ -494,7 +494,7 @@ object GameFilesPreferences {
 
     fun loadVibrationState(context: Context): Flow<Boolean> {
         return context.prefsData.map { preferences ->
-            preferences[VIBRATION_STATE_KEY]?.toBoolean() ?: false  // haptics OFF by default
+            preferences[VIBRATION_STATE_KEY]?.toBoolean() ?: true  // ON by default since Dec 9 2026 (player-action rumble)
         }
     }
 

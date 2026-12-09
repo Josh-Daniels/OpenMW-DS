@@ -2677,6 +2677,23 @@ private fun SimplifiedSettingsScreen(onBack: () -> Unit) {
                 )
             }
 
+            // Vibration (re-added Dec 9 2026, ON by default): the Alpha3 sound-driven rumble plus
+            // the touch buttons' tap buzz, both behind GameFilesPreferences' one vibration_state.
+            // Same key the full Alpha3 settings page writes, so the two launchers agree.
+            val vibrationOn by remember(context) { GameFilesPreferences.loadVibrationState(context) }
+                .collectAsState(initial = true)
+            SettingRow(
+                title = stringResource(R.string.launcher_vibration),
+                subtitle = stringResource(R.string.launcher_vibration_tip)
+            ) {
+                Switch(
+                    checked = vibrationOn,
+                    onCheckedChange = {
+                        scope.launch { GameFilesPreferences.saveVibrationState(context, it) }
+                    }
+                )
+            }
+
             // There used to be a single-screen "On-screen keyboard button" switch here, shown only
             // under Single Screen Device. REMOVED Sep 10 2026 at the developer's call: that keyboard
             // is the ONLY route to text entry and the console on a device with no companion screen,

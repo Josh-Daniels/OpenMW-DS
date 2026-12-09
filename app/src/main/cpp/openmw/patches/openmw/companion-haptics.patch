@@ -1,0 +1,107 @@
+--- a/apps/openmw/mwclass/creature.cpp
++++ b/apps/openmw/mwclass/creature.cpp
+@@ -60,6 +60,10 @@
+         return (ptr.get<ESM::Creature>()->mBase->mFlags & bitMask) != 0;
+     }
+ }
++
++#ifdef __ANDROID__
++extern "C" void companionHapticEvent(int code);
++#endif
+ 
+ namespace MWClass
+ {
+@@ -406,6 +410,21 @@
+         if (!object.empty())
+             stats.setLastHitObject(object);
+ 
++#ifdef __ANDROID__
++        // COMPANION (companion-haptics.patch): rumble by ACTION, for the player only. Replaces the
++        // old sound-name sniffing (hackyRumble), which buzzed for any actor's swings and hits.
++        // Melee and ranged only: magic damage lands every frame of an effect and would drone.
++        if (sourceType == MWMechanics::DamageSourceType::Melee
++            || sourceType == MWMechanics::DamageSourceType::Ranged)
++        {
++            const MWWorld::Ptr player = MWMechanics::getPlayer();
++            if (ptr == player)
++                companionHapticEvent(4); // player hurt
++            else if (!attacker.isEmpty() && attacker == player)
++                companionHapticEvent(object.empty() ? 3 : 2); // player's punch / weapon hit landed
++        }
++#endif
++
+         bool hasDamage = false;
+         bool hasHealthDamage = false;
+         float healthDamage = 0.f;
+--- a/apps/openmw/mwclass/npc.cpp
++++ b/apps/openmw/mwclass/npc.cpp
+@@ -261,6 +261,10 @@
+         }
+     }
+ }
++
++#ifdef __ANDROID__
++extern "C" void companionHapticEvent(int code);
++#endif
+ 
+ namespace MWClass
+ {
+@@ -763,6 +767,21 @@
+         if (!object.empty())
+             stats.setLastHitObject(object);
+ 
++#ifdef __ANDROID__
++        // COMPANION (companion-haptics.patch): rumble by ACTION, for the player only. Replaces the
++        // old sound-name sniffing (hackyRumble), which buzzed for any actor's swings and hits.
++        // Melee and ranged only: magic damage lands every frame of an effect and would drone.
++        if (sourceType == MWMechanics::DamageSourceType::Melee
++            || sourceType == MWMechanics::DamageSourceType::Ranged)
++        {
++            const MWWorld::Ptr player = MWMechanics::getPlayer();
++            if (ptr == player)
++                companionHapticEvent(4); // player hurt
++            else if (!attacker.isEmpty() && attacker == player)
++                companionHapticEvent(object.empty() ? 3 : 2); // player's punch / weapon hit landed
++        }
++#endif
++
+         if (ptr == MWMechanics::getPlayer() && MWBase::Environment::get().getWorld()->getGodModeState())
+             return;
+ 
+--- a/apps/openmw/mwmechanics/character.cpp
++++ b/apps/openmw/mwmechanics/character.cpp
+@@ -318,6 +318,10 @@
+     }
+ 
+ }
++
++#ifdef __ANDROID__
++extern "C" void companionHapticEvent(int code);
++#endif
+ 
+ namespace MWMechanics
+ {
+@@ -1265,6 +1269,11 @@
+                     mAttackStrength = 0.f;
+             }
+             playSwishSound();
++#ifdef __ANDROID__
++            // COMPANION (companion-haptics.patch): the player's own melee swing.
++            if (mPtr == getPlayer())
++                companionHapticEvent(1);
++#endif
+         }
+ 
+         mReadyToHit = true;
+@@ -2257,6 +2266,11 @@
+                             sndMgr->playSound3D(mPtr, ESM::RefId::stringRefId("Health Damage"), 1.0f, 1.0f);
+                             if (isPlayer)
+                                 MWBase::Environment::get().getWindowManager()->activateHitOverlay();
++#ifdef __ANDROID__
++                            // COMPANION (companion-haptics.patch): the player took fall damage.
++                            if (isPlayer)
++                                companionHapticEvent(5);
++#endif
+                         }
+ 
+                         const float acrobaticsSkill = cls.getSkill(mPtr, ESM::Skill::Acrobatics);
