@@ -1,0 +1,176 @@
+--- a/apps/openmw/mwmechanics/combat.cpp
++++ b/apps/openmw/mwmechanics/combat.cpp
+@@ -28,6 +28,12 @@
+ #include "actorutil.hpp"
+ #include "difficultyscaling.hpp"
+ #include "movement.hpp"
++
++#ifdef __ANDROID__
++// COMPANION gameplay combat (companion-gameplay-combat.patch), defined in androidmain.cpp.
++extern "C" bool companionSneakHidden();
++extern "C" bool companionIconCrits();
++#endif
+ #include "npcstats.hpp"
+ #include "pathfinding.hpp"
+ #include "spellcasting.hpp"
+@@ -277,6 +283,12 @@
+             const MWMechanics::AiSequence& sequence = victim.getClass().getCreatureStats(victim).getAiSequence();
+             bool unaware = attacker == getPlayer() && !sequence.isInCombat()
+                 && !MWBase::Environment::get().getMechanicsManager()->awarenessCheck(attacker, victim);
++#ifdef __ANDROID__
++            // COMPANION: with a guaranteed-hit option on, the sneak critical follows the sneak icon
++            // (sneaking AND undetected) instead of a per-hit awareness roll.
++            if (companionIconCrits())
++                unaware = attacker == getPlayer() && !sequence.isInCombat() && companionSneakHidden();
++#endif
+             bool knockedDown = victim.getClass().getCreatureStats(victim).getKnockedDown();
+             if (knockedDown || unaware)
+             {
+@@ -322,6 +334,12 @@
+             // Maybe we should keep an aware state for actors updated every so often instead of testing every time
+             bool unaware = (!victimStats.getAiSequence().isInCombat()) && (attacker == getPlayer())
+                 && (!MWBase::Environment::get().getMechanicsManager()->awarenessCheck(attacker, victim));
++#ifdef __ANDROID__
++            // COMPANION: with a guaranteed-hit option on, "unaware" follows the sneak icon.
++            if (companionIconCrits())
++                unaware = (!victimStats.getAiSequence().isInCombat()) && (attacker == getPlayer())
++                    && companionSneakHidden();
++#endif
+             if (!(victimStats.getKnockedDown() || victimStats.isParalyzed() || unaware))
+             {
+                 defenseTerm = victimStats.getEvasion();
+--- a/apps/openmw/mwclass/npc.cpp
++++ b/apps/openmw/mwclass/npc.cpp
+@@ -264,6 +264,10 @@
+ 
+ #ifdef __ANDROID__
+ extern "C" void companionHapticEvent(int code);
++// COMPANION gameplay combat (companion-gameplay-combat.patch), defined in androidmain.cpp.
++extern "C" bool companionSneakHidden();
++extern "C" bool companionIconCrits();
++extern "C" bool companionNoStagger();
+ #endif
+ 
+ namespace MWClass
+@@ -680,6 +684,11 @@
+ 
+             bool unaware
+                 = !seq.isInCombat() && !MWBase::Environment::get().getMechanicsManager()->awarenessCheck(ptr, victim);
++#ifdef __ANDROID__
++            // COMPANION: with a guaranteed-hit option on, the sneak critical follows the sneak icon.
++            if (companionIconCrits())
++                unaware = !seq.isInCombat() && companionSneakHidden();
++#endif
+             if (unaware)
+             {
+                 damage *= store.find("fCombatCriticalStrikeMult")->mValue.getFloat();
+@@ -835,6 +844,13 @@
+             float knockdownTerm = stats.getAttribute(ESM::Attribute::Agility).getModified()
+                     * gmst.iKnockDownOddsMult->mValue.getInteger() * 0.01f
+                 + gmst.iKnockDownOddsBase->mValue.getInteger();
++#ifdef __ANDROID__
++            // COMPANION: Lua marked this hit as not staggering (Actor._onHit, companionStagger=false).
++            if (companionNoStagger())
++            {
++            }
++            else
++#endif
+             if (hasHealthDamage && agilityTerm <= healthDamage && knockdownTerm <= Misc::Rng::roll0to99(prng))
+                 stats.setKnockedDown(true);
+             else
+--- a/apps/openmw/mwclass/creature.cpp
++++ b/apps/openmw/mwclass/creature.cpp
+@@ -63,6 +63,8 @@
+ 
+ #ifdef __ANDROID__
+ extern "C" void companionHapticEvent(int code);
++// COMPANION gameplay combat (companion-gameplay-combat.patch), defined in androidmain.cpp.
++extern "C" bool companionNoStagger();
+ #endif
+ 
+ namespace MWClass
+@@ -467,6 +469,13 @@
+                         * getGmst().iKnockDownOddsMult->mValue.getInteger() * 0.01f
+                     + getGmst().iKnockDownOddsBase->mValue.getInteger();
+                 auto& prng = MWBase::Environment::get().getWorld()->getPrng();
++#ifdef __ANDROID__
++                // COMPANION: Lua marked this hit as not staggering (Actor._onHit, companionStagger=false).
++                if (companionNoStagger())
++                {
++                }
++                else
++#endif
+                 if (hasHealthDamage && agilityTerm <= healthDamage && knockdownTerm <= Misc::Rng::roll0to99(prng))
+                     stats.setKnockedDown(true);
+                 else
+--- a/apps/openmw/mwlua/types/actor.cpp
++++ b/apps/openmw/mwlua/types/actor.cpp
+@@ -22,6 +22,13 @@
+ #include "../luamanagerimp.hpp"
+ #include "../magicbindings.hpp"
+ #include "../stats.hpp"
++
++#ifdef __ANDROID__
++// COMPANION gameplay combat (companion-gameplay-combat.patch), defined in androidmain.cpp.
++extern "C" bool companionSneakHidden();
++extern "C" void companionSetIconCrits(bool on);
++extern "C" void companionSetNoStagger(bool on);
++#endif
+ 
+ namespace MWLua
+ {
+@@ -442,6 +449,13 @@
+                 "SetBarterGoldAction");
+         };
+ 
++#ifdef __ANDROID__
++        // COMPANION: the raw sneak-icon state (sneaking AND undetected), readable by any script.
++        actor["_companionSneakHidden"] = []() { return companionSneakHidden(); };
++        // COMPANION: set by the companion GLOBAL script when a guaranteed-hit option is on; makes the
++        // player's sneak critical and the hit-chance "unaware" term follow the sneak icon.
++        actor["_companionSetIconCrits"] = [](bool on) { companionSetIconCrits(on); };
++#endif
+         actor["_onHit"] = [context](const SelfObject& self, const sol::table& options) {
+             sol::optional<sol::table> damageLua = options.get<sol::optional<sol::table>>("damage");
+             std::map<std::string, float> damageCpp;
+@@ -475,12 +489,21 @@
+             context.mLuaManager->addAction(
+                 [self = Object(self), damages = std::move(damageCpp),
+                     attacker = options.get<sol::optional<Object>>("attacker"), weaponId,
+-                    successful = options.get<bool>("successful"), sourceType = sourceType] {
++                    successful = options.get<bool>("successful"), sourceType = sourceType,
++                    stagger = options.get_or("companionStagger", true)] {
+                     MWWorld::Ptr attackerPtr;
+                     MWWorld::Ptr weaponPtr;
+                     if (attacker)
+                         attackerPtr = attacker->ptr();
++#ifdef __ANDROID__
++                    // COMPANION: companionStagger=false (set by the companion Lua) skips this hit's
++                    // knockdown / hit recovery in Npc/Creature::onHit. Absent = true = vanilla.
++                    companionSetNoStagger(!stagger);
++#endif
+                     self.ptr().getClass().onHit(self.ptr(), damages, weaponId, attackerPtr, successful, sourceType);
++#ifdef __ANDROID__
++                    companionSetNoStagger(false);
++#endif
+                 },
+                 "HitAction");
+         };
+--- a/apps/openmw/mwgui/hud.cpp
++++ b/apps/openmw/mwgui/hud.cpp
+@@ -39,6 +39,7 @@
+ extern "C" bool companionHudMinimap();
+ extern "C" bool companionHudEffects();
+ extern "C" bool companionHudSneak();
++extern "C" void companionSetSneakHidden(bool hidden); // companion-gameplay-combat.patch
+ extern "C" bool companionHudCrosshair();
+ extern "C" bool companionHudEnemy();
+ static bool sCompanionHmsNative = true;
+@@ -562,6 +563,7 @@
+     void HUD::setSneakVisible(bool visible)
+     {
+ #ifdef __ANDROID__
++        companionSetSneakHidden(visible); // raw sneaking-AND-undetected, for gameplay combat
+         sCompanionSneakNative = visible;
+         // COMPANION: emit the true (sneaking && undetected) state - the raw native
+         // `visible` value before the companionHudSneak() On/Off gate - to the companion

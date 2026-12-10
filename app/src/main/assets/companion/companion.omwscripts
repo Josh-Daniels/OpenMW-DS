@@ -1,3 +1,6 @@
 PLAYER: scripts/companion/companion.lua
 GLOBAL: scripts/companion/companion_global.lua
 NPC,CREATURE: scripts/companion/companion_actor.lua
+PLAYER: scripts/companion/gameplay_player.lua
+GLOBAL: scripts/companion/gameplay_global.lua
+NPC,CREATURE: scripts/companion/gameplay_actor.lua

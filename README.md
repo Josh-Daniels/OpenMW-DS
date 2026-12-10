@@ -108,6 +108,35 @@ as the original does, quirks included.
   launcher's Settings.
 - Sensible controller defaults are already applied for the Thor, and can be changed back in the game's own settings.
 
+### Gameplay options
+
+Four optional combat and stealth tweaks, set in the launcher's Settings > Gameplay. All are off by default and take
+effect from the next game start. With all of them off, the game plays exactly as normal.
+
+- **Arrows stick in enemies**: arrows that hit stay stuck in the body, up to 10 per target, and disappear once you loot
+  them.
+- **Guaranteed arrow hits**: an arrow or thrown weapon that visibly strikes a target always hits, instead of rolling
+  your Marksman chance. You still earn Marksman experience and the arrow's enchantment still fires.
+- **Guaranteed melee hits**: a weapon swing that connects always hits. Fists still roll as normal.
+- **Sneak movement speed**: sneaking gets faster as your Sneak skill and Speed rise. Never slower than normal, and never
+  faster than walking.
+
+The two guaranteed-hit options keep the game's balance: each hit's damage is scaled by the hit chance you would have
+had, so an enemy takes about the same number of attacks to kill as before, but no attack is wasted. The exceptions:
+
+- **Sneak attacks** while the sneak icon is showing, on a target that isn't already fighting, always land a critical
+  hit at full damage (4x for melee, 1.5x for arrows).
+- **Headshots** with arrows deal 1.5x a body shot, with a critical-hit sound, on anything with a head.
+- With guaranteed arrow hits on, only sneak attacks and headshots make the target stagger.
+
+These pair well with three mods from Nexus Mods, linked from the same screen:
+[OpenMW Impact Effects](https://www.nexusmods.com/morrowind/mods/55508),
+[Bullseye](https://www.nexusmods.com/morrowind/mods/58511) and
+[Arrow Stick](https://www.nexusmods.com/morrowind/mods/58299). They are not included with OpenMW-DS; install them as
+normal mods if you want them. If Bullseye is enabled, the Gameplay screen shows an **Apply recommended** button that
+tunes Bullseye to match these options (no damage change by distance, more arrows recovered, Bullseye's own headshot
+bonus off since OpenMW-DS handles headshots), and a **Restore defaults** button to undo it.
+
 ### Display & comfort
 
 - **Screen dimming**: both screens track the game's ambient light, so the bottom screen stops glaring at you in a dark

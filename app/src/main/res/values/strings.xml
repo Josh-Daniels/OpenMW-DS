@@ -418,4 +418,20 @@
     <string name="interface_and_overlay">Interface &amp; Overlay</string>
     <string name="system_and_debug">System &amp; Debug</string>
 
+    <string name="launcher_gameplay_header">Gameplay</string>
+    <string name="launcher_gameplay_stick_arrows">Arrows stick in enemies</string>
+    <string name="launcher_gameplay_stick_arrows_tip">Arrows that hit stay stuck in the body, up to 10 per target, and disappear once you loot them.</string>
+    <string name="launcher_gameplay_guaranteed_hit">Guaranteed arrow hits</string>
+    <string name="launcher_gameplay_guaranteed_hit_tip">An arrow or thrown weapon that visibly strikes a target always hits, for damage scaled by your hit chance, so the same number of shots kills as normal. Headshots and sneak attacks are not scaled down and deal extra damage.</string>
+    <string name="launcher_gameplay_guaranteed_melee">Guaranteed melee hits</string>
+    <string name="launcher_gameplay_guaranteed_melee_tip">Your weapon swings that connect always hit, for damage scaled by your hit chance. Fists keep the normal roll.</string>
+    <string name="launcher_gameplay_sneak_speed">Sneak movement speed</string>
+    <string name="launcher_gameplay_sneak_speed_tip">Sneaking gets faster with your Sneak skill and Speed. Never slower than normal, never faster than walking.</string>
+    <string name="launcher_gameplay_recommend">Applies from the next game start. Pairs well with these mods from Nexus Mods.</string>
+    <string name="launcher_bullseye_preset">Bullseye settings</string>
+    <string name="launcher_bullseye_preset_tip">Bullseye is installed. Apply our recommended tuning for the Gameplay options above: no damage change by distance, more arrows recovered, no per-shot message. Headshots are handled by Guaranteed arrow hits instead, so Bullseye\'s own headshot bonus is turned off. You can still change anything on Bullseye\'s own settings page.</string>
+    <string name="launcher_bullseye_preset_pending_recommended">Recommended settings chosen. They are applied once, the next time you load a game. Restore defaults to undo.</string>
+    <string name="launcher_bullseye_preset_pending_defaults">Defaults chosen. Bullseye\'s own settings are restored once, the next time you load a game.</string>
+    <string name="launcher_bullseye_apply">Apply recommended</string>
+    <string name="launcher_bullseye_restore">Restore defaults</string>
 </resources>

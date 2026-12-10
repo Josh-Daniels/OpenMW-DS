@@ -1,5 +1,6 @@
 package org.openmw.ui.page.simplified
 
+import org.openmw.utils.GameplayOptions
 import org.openmw.ui.controls.TouchControls
 import android.database.sqlite.SQLiteDatabase
 import android.system.Os
@@ -2727,6 +2728,17 @@ private fun SimplifiedSettingsScreen(onBack: () -> Unit) {
                 color = MwBronzeDark
             )
 
+            // Gameplay options (Dec 9 2026): the developer's own Stealth Archer features, LAUNCHER
+            // ONLY by design (no in-game row). Written into the companion mod on each Play; see
+            // GameplayOptions. The note recommends the three third-party mods they were built
+            // alongside, which are deliberately NOT bundled.
+            GameplayOptionsSection(context)
+
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 8.dp),
+                color = MwBronzeDark
+            )
+
             // The "Use simplified launcher" switch stood here. REMOVED (Aug 25 2026) along with
             // its twin in the Alpha3 launcher's own settings, so the simplified launcher is the
             // only one a player can reach. Nothing was deleted behind it — the Alpha3 launcher and
@@ -4193,5 +4205,107 @@ private fun UpdatesCard(
         // The "View release notes" link that stood here has MOVED to the notes card beside this
         // one, which now shows those notes inline and links to the same tag through the same
         // helper. Two identical links a few centimetres apart said nothing extra.
+    }
+}
+
+private const val NEXUS_IMPACT_EFFECTS = "https://www.nexusmods.com/morrowind/mods/55508"
+private const val NEXUS_BULLSEYE = "https://www.nexusmods.com/morrowind/mods/58511"
+private const val NEXUS_ARROW_STICK = "https://www.nexusmods.com/morrowind/mods/58299"
+
+/** The launcher's Gameplay section: three switches plus the recommended-mods note. */
+@Composable
+private fun GameplayOptionsSection(context: Context) {
+    LaunchedEffect(Unit) { GameplayOptions.load(context) }
+    Text(
+        text = stringResource(R.string.launcher_gameplay_header),
+        color = MwBronzeLight,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+    )
+    SettingRow(
+        title = stringResource(R.string.launcher_gameplay_stick_arrows),
+        subtitle = stringResource(R.string.launcher_gameplay_stick_arrows_tip)
+    ) {
+        Switch(
+            checked = GameplayOptions.stickArrows,
+            onCheckedChange = { GameplayOptions.set(context, GameplayOptions.STICK_ARROWS, it) }
+        )
+    }
+    SettingRow(
+        title = stringResource(R.string.launcher_gameplay_guaranteed_hit),
+        subtitle = stringResource(R.string.launcher_gameplay_guaranteed_hit_tip)
+    ) {
+        Switch(
+            checked = GameplayOptions.guaranteedHit,
+            onCheckedChange = { GameplayOptions.set(context, GameplayOptions.GUARANTEED_HIT, it) }
+        )
+    }
+    SettingRow(
+        title = stringResource(R.string.launcher_gameplay_guaranteed_melee),
+        subtitle = stringResource(R.string.launcher_gameplay_guaranteed_melee_tip)
+    ) {
+        Switch(
+            checked = GameplayOptions.guaranteedMeleeHit,
+            onCheckedChange = { GameplayOptions.set(context, GameplayOptions.GUARANTEED_MELEE_HIT, it) }
+        )
+    }
+    SettingRow(
+        title = stringResource(R.string.launcher_gameplay_sneak_speed),
+        subtitle = stringResource(R.string.launcher_gameplay_sneak_speed_tip)
+    ) {
+        Switch(
+            checked = GameplayOptions.sneakSpeed,
+            onCheckedChange = { GameplayOptions.set(context, GameplayOptions.SNEAK_SPEED, it) }
+        )
+    }
+    // Bullseye preset buttons (Dec 10 2026), only when Bullseye is enabled in the load order.
+    // Applied by gameplay_global.lua on the next game load, once; see GameplayOptions.
+    val bullseyeOn = remember { GameplayOptions.bullseyeEnabled() }
+    if (bullseyeOn) {
+        val pending = GameplayOptions.bullseyePreset.substringBefore(":")
+        SettingRow(
+            title = stringResource(R.string.launcher_bullseye_preset),
+            subtitle = stringResource(
+                when (pending) {
+                    "recommended" -> R.string.launcher_bullseye_preset_pending_recommended
+                    "defaults" -> R.string.launcher_bullseye_preset_pending_defaults
+                    else -> R.string.launcher_bullseye_preset_tip
+                }
+            )
+        ) {
+            Column(horizontalAlignment = Alignment.End) {
+                OutlinedButton(onClick = { GameplayOptions.requestBullseyePreset(context, "recommended") }) {
+                    Text(stringResource(R.string.launcher_bullseye_apply))
+                }
+                OutlinedButton(onClick = { GameplayOptions.requestBullseyePreset(context, "defaults") }) {
+                    Text(stringResource(R.string.launcher_bullseye_restore))
+                }
+            }
+        }
+    }
+    Text(
+        text = stringResource(R.string.launcher_gameplay_recommend),
+        color = Color.White.copy(alpha = 0.7f),
+        fontSize = 12.sp,
+        modifier = Modifier.padding(top = 4.dp)
+    )
+    Row(modifier = Modifier.padding(bottom = 4.dp)) {
+        for ((label, url) in listOf(
+            "Impact Effects" to NEXUS_IMPACT_EFFECTS,
+            "Bullseye" to NEXUS_BULLSEYE,
+            "Arrow Stick" to NEXUS_ARROW_STICK,
+        )) {
+            Text(
+                text = label,
+                color = MwBronzeLight,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier
+                    .clickable { openExternalLink(context, url) }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            )
+        }
     }
 }

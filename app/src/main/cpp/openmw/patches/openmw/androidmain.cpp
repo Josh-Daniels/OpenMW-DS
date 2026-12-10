@@ -1384,6 +1384,24 @@ Java_org_openmw_EngineActivity_setCompanionDsAlchemy(JNIEnv*, jclass, jboolean o
     g_companionDsAlchemy.store(on == JNI_TRUE);
 }
 
+// COMPANION gameplay combat (Dec 10 2026, companion-gameplay-combat.patch). All three are touched on
+// the ENGINE thread only (HUD update, combat, Lua actions), so plain bools are enough.
+//  * sneak hidden: the raw "sneaking AND undetected" sneak-icon state, set from HUD::setSneakVisible.
+//  * icon crits: set by the companion Lua when a guaranteed-hit option is on. The player's sneak
+//    critical (melee x4, ranged x1.5) and the hit-chance "unaware" term then follow the sneak icon
+//    instead of the engine's per-hit awareness roll, which also fired while not sneaking.
+//  * no stagger: raised by Actor._onHit around one onHit call when Lua set companionStagger=false;
+//    Npc/Creature::onHit then skip knockdown and hit recovery for that hit.
+static bool g_companionSneakHidden = false;
+static bool g_companionIconCrits = false;
+static bool g_companionNoStagger = false;
+extern "C" void companionSetSneakHidden(bool hidden) { g_companionSneakHidden = hidden; }
+extern "C" bool companionSneakHidden() { return g_companionSneakHidden; }
+extern "C" void companionSetIconCrits(bool on) { g_companionIconCrits = on; }
+extern "C" bool companionIconCrits() { return g_companionIconCrits; }
+extern "C" void companionSetNoStagger(bool on) { g_companionNoStagger = on; }
+extern "C" bool companionNoStagger() { return g_companionNoStagger; }
+
 extern "C" JNIEXPORT void JNICALL
 Java_org_openmw_EngineActivity_setCompanionDsMap(JNIEnv*, jclass, jboolean on)
 {

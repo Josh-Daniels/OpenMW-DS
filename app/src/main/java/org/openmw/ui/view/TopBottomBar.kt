@@ -1,5 +1,6 @@
 package org.openmw.ui.view
 
+import org.openmw.utils.GameplayOptions
 import android.content.Context
 import android.system.Os
 import android.util.Log
@@ -313,6 +314,8 @@ suspend fun attemptLaunchGame(
                     onCopyingChanged(true) // Start copying
                     withContext(Dispatchers.Default) {
                         UserManageAssets(context).resourcePrepare()
+                        // After the copy, which would otherwise reset it to the bundled defaults.
+                        GameplayOptions.writeLuaFile(context)
                     }
                     onCopyingChanged(false) // Copying complete
                     editMode = false
@@ -326,6 +329,8 @@ suspend fun attemptLaunchGame(
             onCopyingChanged(true) // Start copying
             withContext(Dispatchers.Default) {
                 UserManageAssets(context).resourcePrepare()
+                // After the copy, which would otherwise reset it to the bundled all-off defaults.
+                GameplayOptions.writeLuaFile(context)
             }
             onCopyingChanged(false) // Copying complete
 
