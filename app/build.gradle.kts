@@ -260,7 +260,6 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.directories.add("src/main/jniLibs")
-            assets.srcDir(generatedAssetsDir)
         }
     }
     dependenciesInfo {
