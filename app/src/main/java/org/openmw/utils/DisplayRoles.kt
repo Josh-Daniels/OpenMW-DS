@@ -109,10 +109,23 @@ object DisplayRoles {
 
     /** Read the stored profile into the cache. Call early, from a coroutine. */
     suspend fun prime(context: Context) {
-        cached = runCatching { GameFilesPreferences.loadDisplayProfile(context).first() }
-            .getOrDefault(PROFILE_DEFAULT)
+        val stored = runCatching { GameFilesPreferences.loadDisplayProfile(context).first() }.getOrNull()
+        cached = if (stored.isNullOrBlank()) hardwareDefaultProfile(context) else stored
         primeCustom(context)
         Log.d(TAG, "primed profile=$cached")
+    }
+
+    /** Hardware-aware first-launch default. RG DS firmware that exposes only one Android display
+     *  must start in single-screen mode instead of trying to create a companion window. */
+    private fun hardwareDefaultProfile(context: Context): String {
+        if (PROFILE_DEFAULT == PROFILE_RGDS) {
+            val publicDisplays = publicDisplayCount(context)
+            if (publicDisplays < 2) {
+                Log.w(TAG, "RG DS detected but only $publicDisplays public display(s); using single-screen")
+                return PROFILE_SINGLE
+            }
+        }
+        return PROFILE_DEFAULT
     }
 
     private suspend fun primeCustom(context: Context) {
@@ -206,9 +219,18 @@ object DisplayRoles {
      */
     fun singleScreen(context: Context): Boolean =
         profile(context) == PROFILE_SINGLE ||
+            // A stored RG DS choice can predate a firmware that exposes fewer displays. In that
+            // case keep the game usable on the main panel instead of launching a companion host.
+            (profile(context) == PROFILE_RGDS && publicDisplayCount(context) < 2) ||
             // Custom and RG DS with the companion set to None behave as single screen (keyboard
             // button, full Vanilla).
             (isCustom(context) && customChoices(context).second == CUSTOM_NONE)
+
+    private fun publicDisplayCount(context: Context): Int =
+        (context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager)
+            ?.displays
+            ?.count { it.flags and Display.FLAG_PRIVATE == 0 }
+            ?: 0
 
     /**
      * The display id `EngineActivity` should be launched on.
