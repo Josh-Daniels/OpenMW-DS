@@ -385,9 +385,11 @@ private fun isManagedByResolutionSetting(section: String, propertyKey: String): 
 @StringRes
 private fun iniSettingHint(section: String, propertyKey: String): Int? {
     val key = propertyKey.substringAfterLast('.').trim().lowercase()
+    val sec = normalisedSection(section)
     return when {
-        normalisedSection(section) == "water" && key == "reflection detail" ->
-            R.string.ini_hint_water_reflection
+        sec == "water" && key == "reflection detail" -> R.string.ini_hint_water_reflection
+        sec == "video" && key == "framerate limit" -> R.string.ini_hint_rgds_frame_rate
+        sec == "cells" && key == "preload num threads" -> R.string.ini_hint_rgds_preload_threads
         else -> null
     }
 }

@@ -1,17 +1,20 @@
-# OpenMW-DS
+# OpenMW-DS RG DS
 
-A second-screen companion for OpenMW on the AYN Thor handheld. The game plays on the top screen, while the bottom screen
-carries the character sheet, inventory, magic, journal and map. It also offers optional bottom-screen replacements for
+A port of OpenMW-DS for the RG DS. The game plays on the upper screen, while the lower screen
+carries the character sheet, inventory, magic, journal and map. It also offers optional lower-screen replacements for
 the game's own menus (conversation, bartering, looting, alchemy, enchanting, spellmaking, level up, the world map and
 more), several of which use both screens at once. There is full touch and controller support. 
 
 **Other dual-screen devices.** In the launcher, go to Settings > Device. Choose **Retroid Dual Screen (Experimental)** for
-Retroid devices with the Dual Screen add-on, or **Custom (Experimental)** to choose the game screen and the second screen
-yourself on any other dual-screen device. Custom has an **Identify screens** button to show which screen is which, and
-works with the game on a TV and a phone as the second screen. On Retroid you may need to tap the game screen once after
-it starts for the controller to work. Devices with only one screen can choose **Single Screen Device**, which plays with
+Retroid devices with the Dual Screen add-on, **Anbernic RG DS** for the RG DS, or **Custom (Experimental)**
+to choose the game screen and the second screen yourself on any other dual-screen device. The RG DS and Custom profiles
+include **Identify screens** to show which panel Android reports as each display. Custom also works with the game on a
+TV and a phone as the second screen. On Retroid you may need to tap the game screen once after it starts for the
+controller to work. Devices with only one screen can choose **Single Screen Device**, which plays with
 the game's original menus and adds a keyboard button and a quick slot button to the corner of the screen. If something goes wrong, Settings >
 Report a Problem creates a file you can attach to a GitHub issue.
+
+See [README_RG_DS.md](README_RG_DS.md) for RG DS setup and troubleshooting.
 
 This project is a fork of **[Alpha3](#credits)**, a multi-engine Android launcher that can handle OpenMW,
 which is itself a fork of the **[openmw-android](#credits)** project, which builds on **[OpenMW](#credits)**, the open-source Morrowind engine.

@@ -2,6 +2,7 @@ package org.openmw.utils
 
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.util.Log
 import android.view.Display
 import kotlinx.coroutines.flow.first
@@ -69,10 +70,23 @@ object DisplayRoles {
      */
     const val PROFILE_CUSTOM = "custom"
 
+    /** Anbernic RG DS: uses the same display picker as Custom because firmware may expose its
+     *  upper and lower panels in different ways. */
+    const val PROFILE_RGDS = "rgds"
+
     /** Stored as the Custom companion choice to mean "no companion": the single-screen behaviour. */
     const val CUSTOM_NONE = "none"
 
-    const val PROFILE_DEFAULT = PROFILE_THOR
+    /** Choose RG DS automatically on its stock Android / compatible custom firmware. */
+    val PROFILE_DEFAULT: String = run {
+        val identity = listOf(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.DEVICE, Build.PRODUCT)
+            .joinToString(" ")
+            .lowercase()
+        val compactIdentity = identity.filter(Char::isLetterOrDigit)
+        if ("rgds" in compactIdentity ||
+            ("anbernic" in identity && Regex("rg[\\s_-]*ds").containsMatchIn(identity))
+        ) PROFILE_RGDS else PROFILE_THOR
+    }
 
     /**
      * Last known profile, so the two call sites can resolve a role synchronously.
@@ -192,9 +206,9 @@ object DisplayRoles {
      */
     fun singleScreen(context: Context): Boolean =
         profile(context) == PROFILE_SINGLE ||
-            // Custom with the companion set to None behaves as single screen (keyboard button,
-            // full Vanilla). Unreachable for the presets: their profile is never PROFILE_CUSTOM.
-            (profile(context) == PROFILE_CUSTOM && customChoices(context).second == CUSTOM_NONE)
+            // Custom and RG DS with the companion set to None behave as single screen (keyboard
+            // button, full Vanilla).
+            (isCustom(context) && customChoices(context).second == CUSTOM_NONE)
 
     /**
      * The display id `EngineActivity` should be launched on.
@@ -233,10 +247,11 @@ object DisplayRoles {
         }
 
     // ------------------------------------------------------------------------------------------
-    // Custom profile. Nothing below is reached by the Thor, Retroid or Single Screen profiles.
+    // Custom and RG DS profiles use the same flexible display selection.
     // ------------------------------------------------------------------------------------------
 
-    fun isCustom(context: Context): Boolean = profile(context) == PROFILE_CUSTOM
+    fun isCustom(context: Context): Boolean =
+        profile(context) == PROFILE_CUSTOM || profile(context) == PROFILE_RGDS
 
     /** One display as the settings screen and the bug report describe it. */
     data class ScreenInfo(

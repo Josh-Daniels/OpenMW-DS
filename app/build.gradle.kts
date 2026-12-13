@@ -106,8 +106,11 @@ android {
         targetSdk = 36
         versionCode = derivedVersionCode
         versionName = providers.exec {
+            // A source archive or a checkout owned by another OS user may not permit Git to
+            // resolve HEAD during Gradle configuration. Keep builds reproducible in that case.
+            isIgnoreExitValue = true
             commandLine("git", "rev-parse", "--short", "HEAD")
-        }.standardOutput.asText.get().trim()
+        }.standardOutput.asText.get().trim().ifBlank { releaseVersion }
 
         buildConfigField("int", "RANDOMIZER", "${Random().nextInt(999).let { if (it < 0) -it else it }}")
 

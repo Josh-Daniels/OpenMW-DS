@@ -120,8 +120,8 @@ object GameFilesPreferences {
     // rewritten or expanded notice is seen again. Absent/empty = never dismissed.
     val TR_NOTICE_DISMISSED_KEY = stringPreferencesKey("tr_notice_dismissed_version")
     // Which physical display plays the GAME role and which plays the COMPANION role. Holds a
-    // DisplayRoles.PROFILE_* id, not a boolean, so a third device profile can be added without a
-    // migration. Absent = DisplayRoles.PROFILE_DEFAULT (AYN Thor, i.e. today's behaviour).
+    // DisplayRoles.PROFILE_* id, not a boolean, so more device profiles need no migration. Absent
+    // = DisplayRoles.PROFILE_DEFAULT (RG DS on matching hardware, AYN Thor elsewhere).
     //
     // In the DataStore rather than SharedPreferences DELIBERATELY: this store lives on external
     // storage and survives a reinstall, and a user who needed the non-default profile to see the
@@ -131,10 +131,10 @@ object GameFilesPreferences {
     // connected), "on" or "off". Read ONLY under DisplayRoles.PROFILE_SINGLE; see TouchControls.
     // Beside DISPLAY_PROFILE_KEY because it belongs to that profile and must survive a reinstall too.
     val TOUCH_CONTROLS_MODE_KEY = stringPreferencesKey("touch_controls_mode")
-    // The two screens chosen under the Custom display profile (DisplayRoles.PROFILE_CUSTOM), as
+    // The two screens chosen under Custom / RG DS display profiles, as
     // DisplayRoles screen DESCRIPTORS ("<id>|<name>|<w>x<h>"), not bare ids, so a choice can still
     // be found if the OS numbers a secondary display differently next boot. The companion one may
-    // be DisplayRoles.CUSTOM_NONE. Absent = not chosen yet; read ONLY by the Custom profile.
+    // be DisplayRoles.CUSTOM_NONE. Absent = use main display + first other public display.
     val CUSTOM_GAME_DISPLAY_KEY = stringPreferencesKey("custom_game_display")
     val CUSTOM_COMPANION_DISPLAY_KEY = stringPreferencesKey("custom_companion_display")
 

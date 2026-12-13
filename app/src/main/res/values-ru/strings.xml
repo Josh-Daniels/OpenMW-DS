@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">Alpha-3 Launcher</string>
+    <string name="app_name">OpenMW-DS RG DS</string>
     <string name="searching_for_morrowind_esm" tools:ignore="TypographyEllipsis">Поиск Morrowind.esm...</string>
     <string name="config_file_missing">Конфигурационный файл отсутствует</string>
     <string name="openmw_config_file_not_found_msg">Конфигурационный файл OpenMW не найден.\nПожалуйста, выберите файлы игры вручную.</string>
@@ -22,7 +22,7 @@
     <string name="game_files">"Файлы игры: "</string>
     <string name="please_select_a_folder_with_morrowind_ini_and_data_files">Пожалуйста, выберите папку с Morrowind.ini и Data Files.</string>
     <string name="selected_folder">"Выбранная папка: "</string>
-    <string name="launcher_topbar_title">Alpha-3 Launcher</string>
+    <string name="launcher_topbar_title">OpenMW-DS RG DS</string>
     <string name="home">Главная</string>
     <string name="setting">Настройки</string>
     <string name="start_game">Начать игру</string>
@@ -293,4 +293,10 @@
     <string name="interact">Взаимодействие</string>
     <string name="vibration">Вибрация</string>
 
+    <string name="launcher_device_tip">Профиль RG DS выбирается автоматически: игра запускается на главном экране Android. Если экраны перепутаны, откройте «Определить экраны» и поменяйте их местами. На других двухэкранных устройствах выберите Custom и назначьте оба экрана.</string>
+    <string name="ini_hint_water_reflection">На RG DS по умолчанию установлено 0, чтобы снизить нагрузку на графику: отражается небо, но не земля и объекты. Установите 1, если производительности хватает и нужны отражения ландшафта. В помещениях настройка не влияет на изображение.</string>
+    <string name="ini_hint_rgds_frame_rate">По умолчанию на RG DS — 30 кадров/с, чтобы снизить нагрузку на GPU и нагрев. Увеличьте до 60, если устройство держит эту частоту плавно.</string>
+    <string name="ini_hint_rgds_preload_threads">По умолчанию на RG DS используются 2 потока, чтобы оставить процессорное время для игры и рендеринга. Большее число ускоряет загрузку, но повышает конкуренцию за CPU.</string>
+    <string name="launcher_device_rgds">Anbernic RG DS</string>
+    <string name="simplified_launcher_title">OpenMW-DS RG DS</string>
 </resources>

@@ -2615,9 +2615,8 @@ private fun SimplifiedSettingsScreen(onBack: () -> Unit) {
                 )
             }
 
-            // Custom profile: the player picks both screens. Shown ONLY while Custom is selected,
-            // so nothing about the preset rows changes for anyone else.
-            if (displayProfile == DisplayRoles.PROFILE_CUSTOM) {
+            // Custom and RG DS profiles: the player picks both screens. Preset rows are unchanged.
+            if (DisplayRoles.isCustom(context)) {
                 CustomScreensPanel()
             }
 
@@ -2626,13 +2625,13 @@ private fun SimplifiedSettingsScreen(onBack: () -> Unit) {
             // the middle, sticks and buttons either side) for players with no controller (Dec 2026).
             // Shown ONLY under those two, since TouchControls never draws controls on any other.
             // Automatic = while no gamepad is connected (checked live in game).
-            if (displayProfile == DisplayRoles.PROFILE_SINGLE || displayProfile == DisplayRoles.PROFILE_CUSTOM) {
+            if (displayProfile == DisplayRoles.PROFILE_SINGLE || DisplayRoles.isCustom(context)) {
                 val touchMode by remember(context) { GameFilesPreferences.loadTouchControlsMode(context) }
                     .collectAsState(initial = TouchControls.MODE_AUTO)
                 SettingRow(
                     title = stringResource(R.string.launcher_touch_controls),
                     subtitle = stringResource(
-                        if (displayProfile == DisplayRoles.PROFILE_CUSTOM) R.string.launcher_touch_controls_custom_tip
+                        if (DisplayRoles.isCustom(context)) R.string.launcher_touch_controls_custom_tip
                         else R.string.launcher_touch_controls_tip
                     )
                 ) {
@@ -2712,7 +2711,7 @@ private fun SimplifiedSettingsScreen(onBack: () -> Unit) {
                 displayProfile != DisplayRoles.PROFILE_SINGLE &&
                 // Custom is excluded: swapSupported() asks about the PRESENTATION category, which
                 // Custom does not depend on, and its own panel lists what it found instead.
-                displayProfile != DisplayRoles.PROFILE_CUSTOM &&
+                !DisplayRoles.isCustom(context) &&
                 !DisplayRoles.swapSupported(context)
             ) {
                 Text(
@@ -3787,6 +3786,7 @@ private fun DeviceProfileDropdown(selected: String, onSelected: (String) -> Unit
         DisplayRoles.PROFILE_RETROID to stringResource(R.string.launcher_device_retroid),
         DisplayRoles.PROFILE_SINGLE to stringResource(R.string.launcher_device_single),
         DisplayRoles.PROFILE_CUSTOM to stringResource(R.string.launcher_device_custom),
+        DisplayRoles.PROFILE_RGDS to stringResource(R.string.launcher_device_rgds),
     )
     // An unrecognised stored id falls back to showing the id itself rather than silently reading
     // as the default, so a profile removed in a later build is visible instead of looking like a

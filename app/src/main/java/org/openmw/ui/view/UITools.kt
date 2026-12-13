@@ -618,8 +618,10 @@ fun seedConsoleWindowSize() {
  * v1 (Sep 1 2026): `small feature culling pixel size = 8.0`, `preload num threads = 3`.
  * v2 (Sep 9 2026): `[Navigator] min update interval ms = 1000`, `write to navmeshdb = true`,
  *     `[Water] reflection detail = 1`.
+ * v3 (RG DS port): cap rendering at 30 fps, use two preload workers, and disable water reflection
+ *     scene draws and detailed rain ripples for the RK3568/Mali-G52 handheld.
  */
-const val TUNED_PERF_SETTINGS_VERSION = 2
+const val TUNED_PERF_SETTINGS_VERSION = 3
 
 /**
  * Force this build's measured performance defaults into the user's `settings.cfg`.
@@ -692,6 +694,16 @@ const val TUNED_PERF_SETTINGS_VERSION = 2
  *   (`std::clamp(detail, mInterior ? 2 : 0, 5)`). Water had never been profiled in this project;
  *   Narsis showed none of this because it is inland, which is why the two test areas disagreed.
  *
+ * RG DS startup profile (v3) is deliberately more conservative than the Thor measurements above:
+ * - `[Video] framerate limit = 30` bounds GPU/CPU work and heat on the RK3568 while targeting the
+ *   handheld's 60 Hz panels with even frame pacing.
+ * - `[Cells] preload num threads = 2` avoids three simultaneous preload workers competing with
+ *   rendering and gameplay threads on a four-core Cortex-A55 SoC.
+ * - `[Water] reflection detail = 0` removes reflected terrain/static geometry passes; sky remains
+ *   reflected. `[Water] rain ripple detail = 0` uses the cheapest ripple mode.
+ * These RG DS values are conservative defaults, not a measured performance guarantee; all remain
+ * editable in settings.cfg.
+ *
  * Deliberately NOT included: `[Cells] prediction time = 3` measured as noise (26.5 -> 25.4 ms/s,
  * inside route variance) and did not fix what it was aimed at, so shipping it would put an
  * unjustified value in front of every user; `[Terrain] lod factor = 0.5` is a real +9.3% but raises
@@ -703,11 +715,13 @@ fun applyTunedPerformanceSettings() {
 
     val original = file.readLines()
     val lines = original.toMutableList()
+    setSettingInSection(lines, "[Video]", "framerate limit", "30")
     setSettingInSection(lines, "[Camera]", "small feature culling pixel size", "8.0")
-    setSettingInSection(lines, "[Cells]", "preload num threads", "3")
+    setSettingInSection(lines, "[Cells]", "preload num threads", "2")
     setSettingInSection(lines, "[Navigator]", "min update interval ms", "1000")
     setSettingInSection(lines, "[Navigator]", "write to navmeshdb", "true")
-    setSettingInSection(lines, "[Water]", "reflection detail", "1")
+    setSettingInSection(lines, "[Water]", "reflection detail", "0")
+    setSettingInSection(lines, "[Water]", "rain ripple detail", "0")
 
     if (lines != original) {
         file.writeText(lines.joinToString("\n"))
