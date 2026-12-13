@@ -1,4 +1,8 @@
 import com.android.build.gradle.tasks.MergeSourceSetFolders
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.coreLibraryDesugaring
 import java.util.Properties
 import java.util.Random
@@ -10,6 +14,16 @@ plugins {
     kotlin("plugin.serialization") version "2.2.0"
     id("com.google.devtools.ksp") version "2.3.9"
     id("com.google.dagger.hilt.android")
+}
+
+abstract class GenerateOpenMWAssets : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun createOutputDirectory() {
+        outputDirectory.get().asFile.mkdirs()
+    }
 }
 
 val keystoreProperties = Properties()
@@ -48,11 +62,8 @@ val derivedVersionCode = run {
 }
 
 val generatedAssetsDir = layout.buildDirectory.dir("generated_assets")
-val generateOpenMWAssets = tasks.register("generateOpenMWAssets") {
-    outputs.dir(generatedAssetsDir)
-    doLast {
-        generatedAssetsDir.get().asFile.mkdirs()
-    }
+val generateOpenMWAssets = tasks.register<GenerateOpenMWAssets>("generateOpenMWAssets") {
+    outputDirectory.set(generatedAssetsDir)
 }
 
 // Task to restore pinned native libraries after CMake overwrites them.
@@ -147,6 +158,10 @@ android {
 
     androidComponents.onVariants { variant ->
         val cap = variant.name.replaceFirstChar { it.uppercase() }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            generateOpenMWAssets,
+            GenerateOpenMWAssets::outputDirectory
+        )
         // The Android variant name is NOT always the CMake build type AGP generates.
         // AGP maps a non-debuggable `release` variant to the `RelWithDebInfo` CMake build
         // type (it keeps native debug symbols for crash stack traces), so the real task is
@@ -172,10 +187,9 @@ android {
             finalizedBy(restorePinnedLibs)
         }
         // Lint's release "vital" model/analysis tasks scan the merged assets — which
-        // include our generated_assets srcDir (registered under `sourceSets` below via
-        // assets.directories.add) — but AGP does NOT wire them to `generateOpenMWAssets`
-        // (the task that declares that dir as its output). Without this, the FIRST-EVER
-        // release build fails Gradle's implicit-dependency validation on
+        // include our generated_assets source directory — but AGP does NOT wire them to
+        // `generateOpenMWAssets` (the task that declares that dir as its output). Without
+        // this, the FIRST-EVER release build fails Gradle's implicit-dependency validation on
         // `generate${cap}LintVitalReportModel`. The debug variant never runs lint-vital,
         // so this only ever bites the release variant. Declare the dependency explicitly
         // (Gradle's own recommended fix); it can't cycle since generateOpenMWAssets has no
@@ -246,7 +260,6 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.directories.add("src/main/jniLibs")
-            assets.srcDir(generatedAssetsDir)
         }
     }
     dependenciesInfo {
