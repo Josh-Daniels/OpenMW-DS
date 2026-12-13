@@ -321,6 +321,7 @@ ExternalProject_Add(boost
 
 	PATCH_COMMAND patch -d <SOURCE_DIR>/libs/system/ -p1 -t -N < ${CMAKE_SOURCE_DIR}/openmw/patches/boost/system.diff
 	COMMAND patch -d <SOURCE_DIR>/libs/regex/ -p1 -t -N < ${CMAKE_SOURCE_DIR}/openmw/patches/boost/regex.diff
+	COMMAND patch -d <SOURCE_DIR>/libs/locale/ -p1 -t -N < ${CMAKE_SOURCE_DIR}/openmw/patches/boost/locale.diff
 
 	CONFIGURE_COMMAND ${wrapper_command} cmake <SOURCE_DIR>
 	${COMMON_CMAKE_ARGS}
