@@ -86,7 +86,10 @@ private fun readIniValues(): Map<String, List<Triple<String, Any, String?>>> {
     // Define your blacklist here
     val blacklist = setOf("key1", "key2", "key3")
 
-    File(Constants.SETTINGS_FILE).forEachLine { line ->
+    val settingsFile = File(Constants.SETTINGS_FILE)
+    if (!settingsFile.isFile) return settings
+
+    settingsFile.forEachLine { line ->
         val trimmedLine = line.trim()
         when {
             trimmedLine.startsWith("[") && trimmedLine.endsWith("]") -> {
