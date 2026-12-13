@@ -331,7 +331,9 @@ ExternalProject_Add(boost
 	BUILD_COMMAND ${wrapper_command} make -j${NPROC}
 	INSTALL_COMMAND ${wrapper_command} make install install >> /dev/null
 
-	COMMAND ${wrapper_command} llvm-ranlib ${prefix}/lib/libboost_{filesystem,program_options,iostreams}.a
+	COMMAND ${wrapper_command} llvm-ranlib ${prefix}/lib/libboost_filesystem.a
+	COMMAND ${wrapper_command} llvm-ranlib ${prefix}/lib/libboost_program_options.a
+	COMMAND ${wrapper_command} llvm-ranlib ${prefix}/lib/libboost_iostreams.a
 )
 
 ExternalProject_Add(ffmpeg
