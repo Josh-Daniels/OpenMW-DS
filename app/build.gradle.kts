@@ -246,7 +246,7 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.directories.add("src/main/jniLibs")
-            assets.directories.add(generatedAssetsDir.get().asFile.absolutePath)
+            assets.srcDir(generatedAssetsDir)
         }
     }
     dependenciesInfo {
