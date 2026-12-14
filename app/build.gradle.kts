@@ -85,8 +85,10 @@ val restorePinnedLibs = tasks.register("restorePinnedLibs") {
 
 // Run at configuration time, before any tasks execute
 val generatedLibopenmwDir = layout.buildDirectory.dir("generated_assets/libopenmw")
-val assetsDir = generatedLibopenmwDir.get().asFile
-if (!assetsDir.exists() || assetsDir.listFiles().isNullOrEmpty()) {
+val generatedAssetsRoot = generatedAssetsDir.get().asFile
+if (!generatedLibopenmwDir.get().asFile.exists() ||
+    generatedLibopenmwDir.get().asFile.listFiles().isNullOrEmpty()
+) {
     fileTree(".cxx") {
         include("**/openmw-stamp/openmw-install")
     }.forEach {
@@ -180,10 +182,10 @@ android {
             dependsOn(cmakeTaskName)
             mustRunAfter(cmakeTaskName)
             doLast {
-                val stagedOpenmwDir = assetsDir.resolve("libopenmw/openmw")
+                val stagedOpenmwDir = generatedAssetsRoot.resolve("libopenmw/openmw")
                 stagedOpenmwDir.mkdirs()
 
-                val stagedResourcesDir = assetsDir.resolve("libopenmw/resources")
+                val stagedResourcesDir = generatedAssetsRoot.resolve("libopenmw/resources")
                 val stagedDefaultsFile = stagedOpenmwDir.resolve("defaults.bin")
 
                 if (!stagedDefaultsFile.isFile) {
@@ -248,11 +250,11 @@ android {
 
                 copy {
                     from(file("ui"))
-                    into(assetsDir.resolve("libopenmw/ui"))
+                    into(generatedAssetsRoot.resolve("libopenmw/ui"))
                 }
                 copy {
                     from(file("../3rdparty-licenses.txt"))
-                    into(assetsDir.resolve("libopenmw"))
+                    into(generatedAssetsRoot.resolve("libopenmw"))
                 }
 
                 listOf(
@@ -262,16 +264,11 @@ android {
                 ).forEach { required ->
                     if (!required.exists()) {
                         throw GradleException(
-                            "OpenMW asset staging did not produce ${required.relativeTo(assetsDir)}"
+                            "OpenMW asset staging did not produce ${required.relativeTo(generatedAssetsRoot)}"
                         )
                     }
                 }
             }
-        }
-        tasks.named("merge${cap}Assets").configure {
-            dependsOn(generateOpenMWAssets)
-            dependsOn(cmakeTaskName)
-            dependsOn(stageAssetsTaskName)
         }
         tasks.withType<MergeSourceSetFolders>().configureEach {
             if (name == "merge${cap}Assets") {
