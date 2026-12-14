@@ -767,13 +767,15 @@ class ConfigFileObserver(
         var width = 0
         var height = 0
 
-        file.forEachLine { line ->
-            when {
-                line.startsWith("resolution x = ") -> {
-                    width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
-                }
-                line.startsWith("resolution y = ") -> {
-                    height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+        if (file.isFile) {
+            file.forEachLine { line ->
+                when {
+                    line.startsWith("resolution x = ") -> {
+                        width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
+                    }
+                    line.startsWith("resolution y = ") -> {
+                        height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+                    }
                 }
             }
         }
@@ -795,13 +797,15 @@ class ConfigFileObserver(
         var width = 0
         var height = 0
 
-        file.forEachLine { line ->
-            when {
-                line.startsWith("resolution x = ") -> {
-                    width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
-                }
-                line.startsWith("resolution y = ") -> {
-                    height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+        if (file.isFile) {
+            file.forEachLine { line ->
+                when {
+                    line.startsWith("resolution x = ") -> {
+                        width = line.removePrefix("resolution x = ").trim().toIntOrNull() ?: 0
+                    }
+                    line.startsWith("resolution y = ") -> {
+                        height = line.removePrefix("resolution y = ").trim().toIntOrNull() ?: 0
+                    }
                 }
             }
         }

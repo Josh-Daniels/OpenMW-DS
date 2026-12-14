@@ -26,7 +26,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Openmw"
+rootProject.name = "OpenMW-DS-RG-DS"
 include(
     ":app"
 )

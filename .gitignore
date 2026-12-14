@@ -1,4 +1,8 @@
 .gradle
+/.gradle-home/
+/.android/
+/.android-sdk/
+/.cache/
 build
 jniLibs
 .idea
@@ -30,3 +34,4 @@ app/.cxx/
 build/
 app/build/
 release-keystore.properties
+.tooling/

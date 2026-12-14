@@ -86,7 +86,10 @@ private fun readIniValues(): Map<String, List<Triple<String, Any, String?>>> {
     // Define your blacklist here
     val blacklist = setOf("key1", "key2", "key3")
 
-    File(Constants.SETTINGS_FILE).forEachLine { line ->
+    val settingsFile = File(Constants.SETTINGS_FILE)
+    if (!settingsFile.isFile) return settings
+
+    settingsFile.forEachLine { line ->
         val trimmedLine = line.trim()
         when {
             trimmedLine.startsWith("[") && trimmedLine.endsWith("]") -> {
@@ -385,9 +388,11 @@ private fun isManagedByResolutionSetting(section: String, propertyKey: String): 
 @StringRes
 private fun iniSettingHint(section: String, propertyKey: String): Int? {
     val key = propertyKey.substringAfterLast('.').trim().lowercase()
+    val sec = normalisedSection(section)
     return when {
-        normalisedSection(section) == "water" && key == "reflection detail" ->
-            R.string.ini_hint_water_reflection
+        sec == "water" && key == "reflection detail" -> R.string.ini_hint_water_reflection
+        sec == "video" && key == "framerate limit" -> R.string.ini_hint_rgds_frame_rate
+        sec == "cells" && key == "preload num threads" -> R.string.ini_hint_rgds_preload_threads
         else -> null
     }
 }
