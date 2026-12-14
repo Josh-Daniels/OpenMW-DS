@@ -180,39 +180,72 @@ android {
             dependsOn(cmakeTaskName)
             mustRunAfter(cmakeTaskName)
             doLast {
-                val cxxDir = file(".cxx")
-                val defaultsFile = if (cxxDir.exists()) {
-                    cxxDir.walkTopDown()
-                        .filter { it.isFile && it.name == "defaults.bin" }
-                        .firstOrNull()
-                } else {
-                    null
-                } ?: throw GradleException(
-                    "OpenMW native build did not produce defaults.bin"
-                )
-                val openmwBuildDir = defaultsFile.parentFile
                 val stagedOpenmwDir = assetsDir.resolve("libopenmw/openmw")
                 stagedOpenmwDir.mkdirs()
 
                 val stagedResourcesDir = assetsDir.resolve("libopenmw/resources")
-                val resourcesDir = openmwBuildDir.resolve("resources")
-                if (!resourcesDir.isDirectory) {
-                    throw GradleException(
-                        "OpenMW native build did not produce the resources directory"
+                val stagedDefaultsFile = stagedOpenmwDir.resolve("defaults.bin")
+
+                if (!stagedDefaultsFile.isFile) {
+                    val defaultsFile = if (file(".cxx").exists()) {
+                        file(".cxx").walkTopDown()
+                            .filter { it.isFile && it.name == "defaults.bin" }
+                            .sortedByDescending { it.lastModified() }
+                            .firstOrNull()
+                    } else {
+                        null
+                    } ?: throw GradleException(
+                        "OpenMW native build did not produce defaults.bin"
                     )
+                    copy {
+                        from(defaultsFile)
+                        into(stagedOpenmwDir)
+                    }
                 }
 
-                copy {
-                    from(defaultsFile)
-                    from(openmwBuildDir.resolve("gamecontrollerdb.txt"))
-                    from(file("settings.fallback.cfg"))
-                    from(file("openmw.cfg"))
-                    into(stagedOpenmwDir)
+                if (!stagedOpenmwDir.resolve("settings.fallback.cfg").isFile) {
+                    val settingsFile = file("settings.fallback.cfg")
+                    if (!settingsFile.isFile) {
+                        throw GradleException(
+                            "OpenMW settings.fallback.cfg source is missing"
+                        )
+                    }
+                    copy {
+                        from(settingsFile)
+                        into(stagedOpenmwDir)
+                    }
                 }
-                copy {
-                    from(resourcesDir)
-                    into(stagedResourcesDir)
+
+                if (!stagedResourcesDir.isDirectory) {
+                    val cxxResourcesDir = if (file(".cxx").exists()) {
+                        file(".cxx").walkTopDown()
+                            .filter { it.isDirectory && it.name == "resources" }
+                            .sortedByDescending { it.lastModified() }
+                            .firstOrNull()
+                    } else {
+                        null
+                    } ?: throw GradleException(
+                        "OpenMW native build did not produce the resources directory"
+                    )
+                    copy {
+                        from(cxxResourcesDir)
+                        into(stagedResourcesDir)
+                    }
                 }
+
+                listOf("gamecontrollerdb.txt", "openmw.cfg").forEach { name ->
+                    val target = stagedOpenmwDir.resolve(name)
+                    if (!target.isFile) {
+                        val source = file(name)
+                        if (source.isFile) {
+                            copy {
+                                from(source)
+                                into(stagedOpenmwDir)
+                            }
+                        }
+                    }
+                }
+
                 copy {
                     from(file("ui"))
                     into(assetsDir.resolve("libopenmw/ui"))
@@ -221,7 +254,24 @@ android {
                     from(file("../3rdparty-licenses.txt"))
                     into(assetsDir.resolve("libopenmw"))
                 }
+
+                listOf(
+                    stagedDefaultsFile,
+                    stagedOpenmwDir.resolve("settings.fallback.cfg"),
+                    stagedResourcesDir
+                ).forEach { required ->
+                    if (!required.exists()) {
+                        throw GradleException(
+                            "OpenMW asset staging did not produce ${required.relativeTo(assetsDir)}"
+                        )
+                    }
+                }
             }
+        }
+        tasks.named("merge${cap}Assets").configure {
+            dependsOn(generateOpenMWAssets)
+            dependsOn(cmakeTaskName)
+            dependsOn(stageAssetsTaskName)
         }
         tasks.withType<MergeSourceSetFolders>().configureEach {
             if (name == "merge${cap}Assets") {
