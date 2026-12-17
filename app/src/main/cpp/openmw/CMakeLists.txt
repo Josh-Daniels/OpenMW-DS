@@ -321,6 +321,7 @@ ExternalProject_Add(boost
 
 	PATCH_COMMAND patch -d <SOURCE_DIR>/libs/system/ -p1 -t -N < ${CMAKE_SOURCE_DIR}/openmw/patches/boost/system.diff
 	COMMAND patch -d <SOURCE_DIR>/libs/regex/ -p1 -t -N < ${CMAKE_SOURCE_DIR}/openmw/patches/boost/regex.diff
+	COMMAND patch -d <SOURCE_DIR>/libs/locale/ -p1 -t -N < ${CMAKE_SOURCE_DIR}/openmw/patches/boost/locale.diff
 
 	CONFIGURE_COMMAND ${wrapper_command} cmake <SOURCE_DIR>
 	${COMMON_CMAKE_ARGS}
@@ -330,7 +331,9 @@ ExternalProject_Add(boost
 	BUILD_COMMAND ${wrapper_command} make -j${NPROC}
 	INSTALL_COMMAND ${wrapper_command} make install install >> /dev/null
 
-	COMMAND ${wrapper_command} llvm-ranlib ${prefix}/lib/libboost_{filesystem,program_options,iostreams}.a
+	COMMAND ${wrapper_command} llvm-ranlib ${prefix}/lib/libboost_filesystem.a
+	COMMAND ${wrapper_command} llvm-ranlib ${prefix}/lib/libboost_program_options.a
+	COMMAND ${wrapper_command} llvm-ranlib ${prefix}/lib/libboost_iostreams.a
 )
 
 ExternalProject_Add(ffmpeg
@@ -838,15 +841,18 @@ ExternalProject_Add(openmw
 	${OPENMW_COMMON}
 	BUILD_COMMAND ${wrapper_command} make -j${NPROC}
 
-	INSTALL_COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED_ASSETS_DIR}/libopenmw/openmw
-	COMMAND ${CMAKE_COMMAND} -E copy_directory resources ${GENERATED_ASSETS_DIR}/libopenmw/resources
-	COMMAND ${CMAKE_COMMAND} -E copy defaults.bin gamecontrollerdb.txt ${GENERATED_ASSETS_DIR}/libopenmw/openmw/
-	COMMAND ${CMAKE_COMMAND} -E copy libopenmw.so ${jni_libs_dir}/
-	COMMAND ${CMAKE_COMMAND} -E copy bsatool ${jni_libs_dir}/libbsatool.so
+	INSTALL_COMMAND ""
 )
+
+ExternalProject_Get_Property(openmw BINARY_DIR)
 
 add_custom_target(copy_final ALL
 	DEPENDS openmw
+	COMMAND ${CMAKE_COMMAND} -E make_directory ${GENERATED_ASSETS_DIR}/libopenmw/openmw
+	COMMAND ${CMAKE_COMMAND} -E copy_directory ${BINARY_DIR}/resources ${GENERATED_ASSETS_DIR}/libopenmw/resources
+	COMMAND ${CMAKE_COMMAND} -E copy ${BINARY_DIR}/defaults.bin ${BINARY_DIR}/gamecontrollerdb.txt ${GENERATED_ASSETS_DIR}/libopenmw/openmw/
+	COMMAND ${CMAKE_COMMAND} -E copy ${BINARY_DIR}/libopenmw.so ${jni_libs_dir}/
+	COMMAND ${CMAKE_COMMAND} -E copy ${BINARY_DIR}/bsatool ${jni_libs_dir}/libbsatool.so
 
 	#Copy extras
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/openmw/extras/ ${jni_libs_dir}/

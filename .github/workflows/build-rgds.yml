@@ -1,0 +1,76 @@
+name: Build RG DS APK
+
+on:
+  push:
+    branches: [rgds-port]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out RG DS fork
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Linux build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            autoconf \
+            automake \
+            libtool \
+            libtool-bin \
+            patch \
+            pkg-config \
+            nasm \
+            yasm
+
+      - name: Install Android build packages
+        run: |
+          sdkmanager \
+            "platform-tools" \
+            "platforms;android-37.0" \
+            "build-tools;36.0.0" \
+            "ndk;29.0.14206865" \
+            "cmake;3.22.1"
+
+      - name: Build debug APK
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Verify packaged OpenMW assets
+        run: |
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          entries="$(unzip -Z1 "$apk")"
+          for asset in assets/libopenmw/openmw/defaults.bin assets/libopenmw/openmw/settings.fallback.cfg; do
+            grep -Fxq "$asset" <<< "$entries" || {
+              echo "Missing required APK asset: $asset" >&2
+              exit 1
+            }
+          done
+          grep -q '^assets/libopenmw/resources/' <<< "$entries" || {
+            echo "Missing OpenMW resources from APK" >&2
+            exit 1
+          }
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenMW-DS-RG-DS-debug
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

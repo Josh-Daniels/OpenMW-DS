@@ -1,4 +1,9 @@
 import com.android.build.gradle.tasks.MergeSourceSetFolders
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.TaskAction
 import org.gradle.kotlin.dsl.coreLibraryDesugaring
 import java.util.Properties
 import java.util.Random
@@ -10,6 +15,16 @@ plugins {
     kotlin("plugin.serialization") version "2.2.0"
     id("com.google.devtools.ksp") version "2.3.9"
     id("com.google.dagger.hilt.android")
+}
+
+abstract class GenerateOpenMWAssets : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+
+    @TaskAction
+    fun createOutputDirectory() {
+        outputDirectory.get().asFile.mkdirs()
+    }
 }
 
 val keystoreProperties = Properties()
@@ -48,11 +63,8 @@ val derivedVersionCode = run {
 }
 
 val generatedAssetsDir = layout.buildDirectory.dir("generated_assets")
-val generateOpenMWAssets = tasks.register("generateOpenMWAssets") {
-    outputs.dir(generatedAssetsDir)
-    doLast {
-        generatedAssetsDir.get().asFile.mkdirs()
-    }
+val generateOpenMWAssets = tasks.register<GenerateOpenMWAssets>("generateOpenMWAssets") {
+    outputDirectory.set(generatedAssetsDir)
 }
 
 // Task to restore pinned native libraries after CMake overwrites them.
@@ -106,8 +118,11 @@ android {
         targetSdk = 36
         versionCode = derivedVersionCode
         versionName = providers.exec {
+            // A source archive or a checkout owned by another OS user may not permit Git to
+            // resolve HEAD during Gradle configuration. Keep builds reproducible in that case.
+            isIgnoreExitValue = true
             commandLine("git", "rev-parse", "--short", "HEAD")
-        }.standardOutput.asText.get().trim()
+        }.standardOutput.asText.get().trim().ifBlank { releaseVersion }
 
         buildConfigField("int", "RANDOMIZER", "${Random().nextInt(999).let { if (it < 0) -it else it }}")
 
@@ -144,6 +159,10 @@ android {
 
     androidComponents.onVariants { variant ->
         val cap = variant.name.replaceFirstChar { it.uppercase() }
+        variant.sources.assets?.addGeneratedSourceDirectory(
+            generateOpenMWAssets,
+            GenerateOpenMWAssets::outputDirectory
+        )
         // The Android variant name is NOT always the CMake build type AGP generates.
         // AGP maps a non-debuggable `release` variant to the `RelWithDebInfo` CMake build
         // type (it keeps native debug symbols for crash stack traces), so the real task is
@@ -156,10 +175,59 @@ android {
             else -> cap   // debug -> Debug (names already line up)
         }
         val cmakeTaskName = "buildCMake$cmakeBuildType[arm64-v8a]"
+        val stageAssetsTaskName = "stageOpenMWAssets$cap"
+        tasks.register(stageAssetsTaskName) {
+            dependsOn(cmakeTaskName)
+            mustRunAfter(cmakeTaskName)
+            doLast {
+                val cxxDir = file(".cxx")
+                val defaultsFile = if (cxxDir.exists()) {
+                    cxxDir.walkTopDown()
+                        .filter { it.isFile && it.name == "defaults.bin" }
+                        .firstOrNull()
+                } else {
+                    null
+                } ?: throw GradleException(
+                    "OpenMW native build did not produce defaults.bin"
+                )
+                val openmwBuildDir = defaultsFile.parentFile
+                val stagedOpenmwDir = assetsDir.resolve("libopenmw/openmw")
+                stagedOpenmwDir.mkdirs()
+
+                val stagedResourcesDir = assetsDir.resolve("libopenmw/resources")
+                val resourcesDir = openmwBuildDir.resolve("resources")
+                if (!resourcesDir.isDirectory) {
+                    throw GradleException(
+                        "OpenMW native build did not produce the resources directory"
+                    )
+                }
+
+                copy {
+                    from(defaultsFile)
+                    from(openmwBuildDir.resolve("gamecontrollerdb.txt"))
+                    from(file("settings.fallback.cfg"))
+                    from(file("openmw.cfg"))
+                    into(stagedOpenmwDir)
+                }
+                copy {
+                    from(resourcesDir)
+                    into(stagedResourcesDir)
+                }
+                copy {
+                    from(file("ui"))
+                    into(assetsDir.resolve("libopenmw/ui"))
+                }
+                copy {
+                    from(file("../3rdparty-licenses.txt"))
+                    into(assetsDir.resolve("libopenmw"))
+                }
+            }
+        }
         tasks.withType<MergeSourceSetFolders>().configureEach {
             if (name == "merge${cap}Assets") {
                 dependsOn(generateOpenMWAssets)
                 dependsOn(cmakeTaskName)
+                dependsOn(stageAssetsTaskName)
             }
             if (name == "merge${cap}JniLibFolders") {
                 dependsOn(restorePinnedLibs)
@@ -169,10 +237,9 @@ android {
             finalizedBy(restorePinnedLibs)
         }
         // Lint's release "vital" model/analysis tasks scan the merged assets — which
-        // include our generated_assets srcDir (registered under `sourceSets` below via
-        // assets.directories.add) — but AGP does NOT wire them to `generateOpenMWAssets`
-        // (the task that declares that dir as its output). Without this, the FIRST-EVER
-        // release build fails Gradle's implicit-dependency validation on
+        // include our generated_assets source directory — but AGP does NOT wire them to
+        // `generateOpenMWAssets` (the task that declares that dir as its output). Without
+        // this, the FIRST-EVER release build fails Gradle's implicit-dependency validation on
         // `generate${cap}LintVitalReportModel`. The debug variant never runs lint-vital,
         // so this only ever bites the release variant. Declare the dependency explicitly
         // (Gradle's own recommended fix); it can't cycle since generateOpenMWAssets has no
@@ -243,7 +310,6 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.directories.add("src/main/jniLibs")
-            assets.directories.add(generatedAssetsDir.get().asFile.absolutePath)
         }
     }
     dependenciesInfo {

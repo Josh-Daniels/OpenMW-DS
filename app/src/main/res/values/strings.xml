@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">OpenMW-DS</string>
+    <string name="app_name">OpenMW-DS RG DS</string>
     <string name="searching_for_morrowind_esm" tools:ignore="TypographyEllipsis">Searching for Morrowind.esm...</string>
     <string name="config_file_missing">Config File Missing</string>
     <string name="openmw_config_file_not_found_msg">OpenMW config file not found.\nPlease select your game files manually.</string>
@@ -22,7 +22,7 @@
     <string name="game_files">"Game Files: "</string>
     <string name="please_select_a_folder_with_morrowind_ini_and_data_files">Please select a folder with Morrowind.ini and Data Files.</string>
     <string name="selected_folder">"Selected Folder: "</string>
-    <string name="launcher_topbar_title">OpenMW-DS</string>
+    <string name="launcher_topbar_title">OpenMW-DS RG DS</string>
     <string name="home">Home</string>
     <string name="setting">Settings</string>
     <string name="start_game">Start Game</string>
@@ -168,7 +168,7 @@
     <string name="use_simplified_launcher_tip">Switch to the streamlined OpenMW-DS launcher. You can switch back from its settings screen at any time.</string>
     <string name="launcher_game_font">Use game font</string>
     <string name="launcher_device">Device</string>
-    <string name="launcher_device_tip">Which screen the game runs on. Change this only if the game and the second screen appear on the wrong panels, or pick Single Screen Device if this device has just one screen, which turns off the second screen menus and shows every game menu the original way. On other dual-screen devices, pick Custom to choose the screens yourself. The launcher itself always stays on this screen, so you can change it back.</string>
+    <string name="launcher_device_tip">Which screen the game runs on. The RG DS profile is selected automatically and uses the main Android display for the game. If the panels are reversed, use Identify screens to swap them. On other dual-screen devices, choose Custom to assign both panels. The launcher stays reachable on the main screen so you can change the choice.</string>
     <string name="launcher_device_thor">AYN Thor</string>
     <string name="launcher_resolution">Resolution</string>
     <string name="launcher_resolution_tip">The resolution the game screen is drawn at. The second screen is not affected, and the game menus are scaled to match. Applies the next time you start the game.</string>
@@ -182,7 +182,9 @@
     <string name="launcher_resolution_900p">900p</string>
     <string name="launcher_resolution_720p">720p</string>
     <string name="ini_managed_by_resolution">Set by the Resolution option, near the bottom of Settings under Device. Anything typed here is replaced the next time the launcher starts.</string>
-    <string name="ini_hint_water_reflection">Recommended: 1. Measured on this device in Bal Foyen, 35 fps at 2 and 49 at 1, a 40 percent gain, while still reflecting terrain and sky. 0 is faster again but reflects only the sky, which looks wrong. Interiors are not affected.</string>
+    <string name="ini_hint_water_reflection">RG DS starts at 0 to reduce rendering work; the sky is reflected, but not terrain or objects. Set 1 for terrain reflections if performance allows. Interiors are not affected.</string>
+    <string name="ini_hint_rgds_frame_rate">RG DS default: 30 fps to limit GPU load and heat. Increase to 60 if the device holds it smoothly.</string>
+    <string name="ini_hint_rgds_preload_threads">RG DS default: 2 workers to leave CPU time for rendering and gameplay. Higher values can speed up loading but add CPU contention.</string>
     <string name="launcher_device_retroid">Retroid Dual Screen (Experimental)</string>
     <string name="launcher_device_single">Single Screen Device</string>
     <string name="launcher_touch_controls">Touch controls</string>
@@ -194,9 +196,10 @@
     <string name="launcher_touch_controls_on">Always on</string>
     <string name="launcher_touch_controls_off">Off</string>
     <string name="launcher_device_custom">Custom (Experimental)</string>
+    <string name="launcher_device_rgds">Anbernic RG DS</string>
     <string name="launcher_device_unsupported">No second screen was detected, so this option has no effect here.</string>
     <string name="launcher_game_font_tip">Show this launcher in the game\'s font, matching the companion screens. Turn off for the standard system font.</string>
-    <string name="simplified_launcher_title">OpenMW-DS</string>
+    <string name="simplified_launcher_title">OpenMW-DS RG DS</string>
     <string name="simplified_launcher_settings_title">Settings</string>
     <string name="simplified_launcher_more_coming">More settings are coming to this screen.</string>
     <string name="simplified_no_content_files">No content files yet. Use “Add Mod Folder” to add a Data Files folder.</string>
